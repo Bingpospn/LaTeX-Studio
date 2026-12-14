@@ -1,0 +1,1870 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LaTeX Studio</title>
+  <script src="/preload.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --bg-sub: #f4f6f8;
+      --bg-tree: #f8f9fb;
+      --bg-editor: #ffffff;
+      --border: #d8dee4;
+      --text: #1f2328;
+      --muted: #656d76;
+      --accent: #138a36;
+      --accent-hover: #0f6e2a;
+      --blue: #0969da;
+      --ok: #1a7f37;
+      --warn: #9a6700;
+      --err: #cf222e;
+      --pdf-bg: #d9dde2;
+      --hover: rgba(9, 105, 218, 0.08);
+      --active-item: rgba(9, 105, 218, 0.14);
+      --sync-flash: rgba(255, 212, 0, 0.42);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --bg-sub: #161b22;
+        --bg-tree: #12171e;
+        --bg-editor: #0d1117;
+        --border: #30363d;
+        --text: #e6edf3;
+        --muted: #8b949e;
+        --accent: #238636;
+        --accent-hover: #2ea043;
+        --blue: #2f81f7;
+        --ok: #3fb950;
+        --warn: #d29922;
+        --err: #f85149;
+        --pdf-bg: #1c2128;
+        --hover: rgba(56, 139, 253, 0.12);
+        --active-item: rgba(56, 139, 253, 0.22);
+        --sync-flash: rgba(242, 204, 96, 0.35);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; width: 100%;
+      overflow: hidden; background: var(--bg); color: var(--text);
+      font-family: var(--sans); font-size: 12.5px;
+    }
+    .hidden { display: none !important; }
+    .app { display: flex; flex-direction: column; height: 100vh; width: 100vw; }
+
+    /* Top Header */
+    .topbar {
+      display: flex; align-items: center; gap: 6px; padding: 5px 8px;
+      background: var(--bg-sub); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; flex-shrink: 0;
+    }
+    button, select, input {
+      font-family: var(--sans); font-size: 12px; border-radius: 5px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--text);
+    }
+    button, select { padding: 3px 8px; cursor: pointer; }
+    button:hover { border-color: var(--blue); }
+    button.primary {
+      background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.blue {
+      background: var(--blue); color: #fff; border-color: var(--blue); font-weight: 600;
+    }
+    button.danger { background: var(--err); color: #fff; border-color: var(--err); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .icon-btn { padding: 3px 6px; font-size: 12px; }
+
+    .file-crumb {
+      font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+      padding: 2px 7px; border-radius: 4px; background: var(--bg);
+      border: 1px solid var(--border); max-width: 220px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .main-badge {
+      font-size: 11px; color: var(--muted); white-space: nowrap;
+      max-width: 190px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .auto-label {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11.5px; color: var(--muted); cursor: pointer; user-select: none;
+    }
+    .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+    .seg button { border: none; border-radius: 0; padding: 3px 7px; background: var(--bg); font-size: 11.5px; }
+    .seg button.active { background: var(--blue); color: #fff; }
+    .spacer { flex: 1; }
+
+    .status {
+      font-size: 11px; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--muted); white-space: nowrap;
+    }
+    .status.ok { color: var(--ok); border-color: var(--ok); }
+    .status.err { color: var(--err); border-color: var(--err); }
+    .status.busy { color: var(--blue); border-color: var(--blue); }
+
+    /* Directory Bar */
+    .dir-bar {
+      display: flex; align-items: center; gap: 5px; padding: 4px 8px;
+      background: var(--bg); border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .dir-bar input {
+      flex: 1; min-width: 100px; font-family: var(--mono); font-size: 11.5px;
+      padding: 3px 7px; background: var(--bg-sub); outline: none;
+    }
+    .dir-bar input:focus { border-color: var(--blue); background: var(--bg); }
+    .dir-bar select { max-width: 145px; font-size: 11px; padding: 3px 5px; }
+    .dir-bar button { padding: 3px 7px; font-size: 11px; }
+
+    /* Notification Banner */
+    .banner {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 10px; background: rgba(210, 153, 34, 0.16);
+      border-bottom: 1px solid var(--warn); font-size: 12px; flex-shrink: 0;
+    }
+    .banner.show { display: flex; }
+
+    /* Main 3-Pane Workspace */
+    .workspace {
+      flex: 1; min-height: 0; display: flex; flex-direction: row; overflow: hidden;
+    }
+    .workspace.vertical { flex-direction: column; }
+
+    /* Left Sidebar: Project Tree + Outline */
+    .sidebar {
+      width: 215px; min-width: 150px; max-width: 420px; flex-shrink: 0;
+      display: flex; flex-direction: column; background: var(--bg-tree);
+      border-right: 1px solid var(--border); overflow: hidden;
+    }
+    .workspace.vertical .sidebar {
+      width: 100% !important; max-width: none; height: 155px;
+      border-right: none; border-bottom: 1px solid var(--border);
+    }
+    .side-head {
+      display: flex; align-items: center; gap: 4px; padding: 5px 6px;
+      border-bottom: 1px solid var(--border); background: var(--bg-sub); flex-shrink: 0;
+    }
+    .side-head button { padding: 2px 6px; font-size: 11px; }
+    .side-target {
+      padding: 3px 8px; font-size: 10.5px; color: var(--muted);
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
+    }
+    .tree-wrap {
+      flex: 1 1 62%; min-height: 70px; overflow: auto; padding: 4px 0;
+    }
+    .tree-wrap.drag-over {
+      outline: 2px dashed var(--blue); outline-offset: -3px;
+      background: var(--hover);
+    }
+    .tree-row {
+      display: flex; align-items: center; gap: 4px;
+      padding: 3px 6px; cursor: pointer; user-select: none;
+      font-size: 12px; white-space: nowrap;
+    }
+    .tree-row:hover { background: var(--hover); }
+    .tree-row.active { background: var(--active-item); font-weight: 600; }
+    .tree-row.selected-dir { background: rgba(19, 138, 54, 0.12); }
+    .tree-name {
+      flex: 1; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tree-tag {
+      font-size: 9.5px; padding: 0 4px; border-radius: 3px;
+      background: var(--accent); color: #fff; font-weight: 600;
+    }
+    .tree-actions {
+      display: none; align-items: center; gap: 2px;
+    }
+    .tree-row:hover .tree-actions { display: inline-flex; }
+    .tree-actions button {
+      border: none; background: transparent; padding: 1px 4px;
+      font-size: 11px; color: var(--muted); border-radius: 3px;
+    }
+    .tree-actions button:hover { background: var(--border); color: var(--text); }
+
+    /* Outline Panel */
+    .outline-box {
+      flex: 0 0 38%; min-height: 70px; max-height: 45%;
+      display: flex; flex-direction: column;
+      border-top: 1px solid var(--border); overflow: hidden;
+    }
+    .outline-head {
+      padding: 4px 8px; font-size: 11px; font-weight: 600; color: var(--muted);
+      background: var(--bg-sub); border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .outline-list { flex: 1; overflow: auto; padding: 3px 0; }
+    .outline-item {
+      padding: 2.5px 8px; font-size: 11.5px; cursor: pointer;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      color: var(--text);
+    }
+    .outline-item:hover { background: var(--hover); color: var(--blue); }
+    .outline-item.lvl-2 { padding-left: 18px; color: var(--muted); }
+    .outline-item.lvl-3 { padding-left: 28px; color: var(--muted); font-size: 11px; }
+
+    /* Draggable Splitters */
+    .splitter {
+      width: 5px; cursor: col-resize; background: transparent;
+      border-right: 1px solid var(--border); flex-shrink: 0;
+      transition: background 0.15s;
+    }
+    .splitter:hover, .splitter.dragging { background: var(--blue); }
+    .workspace.vertical .splitter { display: none; }
+
+    /* Center Pane: Editor + Asset Viewer */
+    .pane-center {
+      flex: 1 1 50%; min-width: 180px; min-height: 120px;
+      display: flex; flex-direction: column; overflow: hidden;
+      border-right: 1px solid var(--border);
+    }
+    .workspace.vertical .pane-center { border-right: none; border-bottom: 1px solid var(--border); }
+
+    .fmt-bar {
+      display: flex; align-items: center; gap: 4px; padding: 3px 8px;
+      background: var(--bg-sub); border-bottom: 1px solid var(--border);
+      flex-wrap: wrap; flex-shrink: 0;
+    }
+    .fmt-bar button { padding: 2px 6px; font-size: 11px; font-family: var(--mono); }
+    .fmt-sep { width: 1px; height: 14px; background: var(--border); margin: 0 2px; }
+
+    .find-bar {
+      display: none; align-items: center; gap: 5px; padding: 4px 8px;
+      background: var(--bg-sub); border-bottom: 1px solid var(--border); flex-shrink: 0;
+    }
+    .find-bar.open { display: flex; }
+    .find-bar input { padding: 2px 6px; font-size: 11.5px; width: 135px; }
+    .find-bar button { padding: 2px 6px; font-size: 11px; }
+
+    .editor-wrap {
+      flex: 1; min-height: 0; display: flex; position: relative;
+      background: var(--bg-editor); overflow: hidden;
+    }
+    .gutter {
+      width: 46px; padding: 10px 0; text-align: right;
+      font-family: var(--mono); font-size: 12.5px; line-height: 20px;
+      color: var(--muted); background: var(--bg-sub); border-right: 1px solid var(--border);
+      user-select: none; overflow: hidden; flex-shrink: 0;
+    }
+    .gutter-line {
+      height: 20px; padding: 0 6px 0 4px; position: relative;
+    }
+    .gutter-line.err { background: rgba(207, 34, 46, 0.2); color: var(--err); font-weight: 700; }
+    .gutter-line.warn { background: rgba(210, 153, 34, 0.18); color: var(--warn); font-weight: 600; }
+    .gutter-line.sync-hit { background: var(--sync-flash); color: var(--text); font-weight: 700; }
+
+    .editor-stage {
+      flex: 1; position: relative; min-width: 0; overflow: hidden;
+    }
+    .line-highlight {
+      position: absolute; left: 0; right: 0; height: 20px;
+      background: var(--sync-flash); pointer-events: none;
+      transition: opacity 0.4s ease; opacity: 0; z-index: 2;
+    }
+    .line-highlight.visible { opacity: 1; }
+
+    textarea#editor {
+      width: 100%; height: 100%; border: none; outline: none; resize: none;
+      padding: 10px 12px; margin: 0; background: transparent; color: var(--text);
+      font-family: var(--mono); font-size: 12.5px; line-height: 20px;
+      tab-size: 2; white-space: pre; overflow: auto; position: relative; z-index: 3;
+    }
+
+    /* Asset / Figure Preview */
+    .asset-view {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: flex-start; gap: 12px;
+      padding: 18px; overflow: auto; background: var(--bg-sub);
+    }
+    .asset-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 6px;
+      padding: 12px; max-width: 95%; box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    .asset-card img { max-width: 100%; max-height: 62vh; display: block; margin: 0 auto; }
+    .asset-meta { font-family: var(--mono); font-size: 11.5px; color: var(--muted); text-align: center; }
+    .asset-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+
+    /* Right Pane: PDF Viewer with SyncTeX */
+    .pane-pdf {
+      flex: 1 1 50%; min-width: 180px; min-height: 120px;
+      display: flex; flex-direction: column; background: var(--pdf-bg); position: relative;
+    }
+    .pdf-bar {
+      display: flex; align-items: center; gap: 5px; padding: 4px 8px;
+      background: var(--bg-sub); border-bottom: 1px solid var(--border);
+      font-size: 11px; color: var(--muted); flex-shrink: 0; flex-wrap: wrap;
+    }
+    .pdf-bar button { padding: 2px 6px; font-size: 11px; }
+    .sync-hint {
+      font-size: 10.5px; color: var(--blue); padding: 1px 6px;
+      border-radius: 999px; background: var(--hover);
+    }
+    .pdf-scroll {
+      flex: 1; min-height: 0; overflow: auto; padding: 14px;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+      position: relative;
+    }
+    .pdf-page-card {
+      background: #fff; border-radius: 3px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+      overflow: hidden; position: relative; flex-shrink: 0;
+      cursor: crosshair;
+    }
+    .pdf-page-card img { display: block; width: 100%; height: auto; user-select: none; }
+    .pdf-page-label {
+      position: absolute; right: 8px; bottom: 6px;
+      background: rgba(0, 0, 0, 0.58); color: #fff;
+      font-size: 10px; padding: 1px 6px; border-radius: 999px;
+      pointer-events: none;
+    }
+    .synctex-box {
+      position: absolute; pointer-events: none;
+      background: rgba(255, 212, 0, 0.36);
+      border: 2px solid #f59e0b; border-radius: 3px;
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.22);
+      z-index: 5; transition: opacity 0.5s ease;
+    }
+    .click-ripple {
+      position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+      border-radius: 50%; border: 2px solid var(--blue);
+      background: rgba(9, 105, 218, 0.25); pointer-events: none; z-index: 6;
+    }
+    .pdf-empty {
+      margin: auto; color: var(--muted); font-size: 12.5px; text-align: center; padding: 24px;
+    }
+
+    /* Diagnostics & Log Drawer */
+    .log-drawer {
+      height: 185px; flex-shrink: 0; display: none; flex-direction: column;
+      border-top: 1px solid var(--border); background: var(--bg-sub);
+    }
+    .log-drawer.open { display: flex; }
+    .log-head {
+      display: flex; align-items: center; gap: 8px;
+      padding: 4px 10px; border-bottom: 1px solid var(--border); font-size: 11.5px;
+    }
+    .diag-list { flex: 1; overflow: auto; padding: 4px 8px; }
+    .diag-item {
+      display: flex; align-items: flex-start; gap: 6px;
+      padding: 5px 8px; border-radius: 4px; cursor: pointer;
+      border-bottom: 1px solid var(--border); font-size: 11.5px;
+    }
+    .diag-item:hover { background: var(--hover); }
+    .diag-badge {
+      font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .diag-badge.error { background: rgba(207, 34, 46, 0.15); color: var(--err); }
+    .diag-badge.warning { background: rgba(210, 153, 34, 0.18); color: var(--warn); }
+    .diag-loc { font-family: var(--mono); color: var(--blue); flex-shrink: 0; }
+    pre#log-body {
+      margin: 0; padding: 8px 10px; flex: 1; overflow: auto;
+      font-family: var(--mono); font-size: 11px; line-height: 1.45; white-space: pre-wrap;
+    }
+
+    /* Inline Modal (Electron-safe replacement for window.prompt/confirm) */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45);
+      display: none; align-items: center; justify-content: center; z-index: 100;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+      padding: 14px 16px; width: min(380px, 92vw);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .modal-title { font-weight: 600; font-size: 13.5px; }
+    .modal-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .modal input {
+      width: 100%; padding: 6px 8px; font-family: var(--mono); font-size: 12px;
+      outline: none; background: var(--bg-sub);
+    }
+    .modal input:focus { border-color: var(--blue); background: var(--bg); }
+    .modal-btns { display: flex; justify-content: flex-end; gap: 8px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 14px; right: 14px; z-index: 120;
+      background: #1f2328; color: #fff; padding: 6px 12px; border-radius: 6px;
+      font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Header -->
+    <div class="topbar">
+      <button id="btn-toggle-tree" class="icon-btn" title="显示/隐藏项目文件树">☰ 文件</button>
+      <span id="active-file-crumb" class="file-crumb" title="当前打开文件">未打开文件</span>
+      <span id="main-tex-badge" class="main-badge" title="当前编译主文档（可在左侧文件树点 ★ 切换）"></span>
+
+      <button id="btn-compile" class="primary" title="保存当前文件并编译主文档 (Cmd+S)">⟳ 编译 ⌘S</button>
+      <label class="auto-label" title="停止输入 1.8 秒后自动保存并编译">
+        <input id="chk-auto" type="checkbox" /> 自动
+      </label>
+      <select id="compiler-select" title="LaTeX 编译引擎">
+        <option value="pdflatex">pdfLaTeX</option>
+        <option value="xelatex">XeLaTeX</option>
+        <option value="lualatex">LuaLaTeX</option>
+      </select>
+      <button id="btn-sync-forward" title="从当前光标行定位到 PDF 对应位置 (Cmd+J)">→ PDF ⌘J</button>
+      <button id="btn-logs" title="查看错误、警告与编译日志">日志</button>
+
+      <div class="spacer"></div>
+      <div class="seg" role="group" aria-label="视图切换">
+        <button data-layout="split" class="active" title="左右分栏">左右</button>
+        <button data-layout="vertical" title="上下分栏">上下</button>
+        <button data-layout="editor" title="仅编辑区">源码</button>
+        <button data-layout="pdf" title="仅 PDF">PDF</button>
+      </div>
+      <span id="status-pill" class="status">加载中…</span>
+    </div>
+
+    <!-- Project Path Switcher -->
+    <div class="dir-bar">
+      <input id="dir-input" type="text" spellcheck="false" placeholder="输入项目根目录路径（支持 ~/...）…" />
+      <button id="btn-switch-dir">切换项目</button>
+      <select id="recent-dirs" class="hidden" title="最近打开的项目"></select>
+      <button id="btn-clean-aux" title="清理 .aux / .log / .out 等编译临时文件（保留 PDF 与 SyncTeX）">清理缓存</button>
+    </div>
+
+    <!-- Environment Health Banner -->
+    <div id="doctor-banner" class="banner">
+      <span id="doctor-msg"></span>
+      <button id="btn-dismiss-doc">知道了</button>
+    </div>
+
+    <!-- External Modification Banner -->
+    <div id="external-banner" class="banner">
+      <span>当前文件已在外部（如对话 Agent）更新，是否加载磁盘最新版本？</span>
+      <div>
+        <button id="btn-reload-ext" class="blue">重新加载</button>
+        <button id="btn-dismiss-ext">暂不</button>
+      </div>
+    </div>
+
+    <!-- Main 3-Pane Workspace -->
+    <div id="workspace" class="workspace">
+      <!-- Left Pane: Project File Tree + Section Outline -->
+      <aside id="sidebar" class="sidebar">
+        <div class="side-head">
+          <button id="btn-new-file" title="新建文件 (如 sections/intro.tex)">+ 文件</button>
+          <button id="btn-new-folder" title="新建文件夹 (如 figures)">+ 文件夹</button>
+          <button id="btn-upload" title="上传图片、PDF、EPS 或代码文件">↑ 上传</button>
+          <input id="file-upload-input" type="file" multiple class="hidden" />
+          <div class="spacer"></div>
+          <button id="btn-toggle-build" title="显示/隐藏 .aux .log 等编译生成文件">⚙</button>
+          <button id="btn-refresh-tree" title="刷新项目文件树">↻</button>
+        </div>
+        <div id="side-target" class="side-target" title="新建或上传文件的目标目录">目标: / (根目录)</div>
+        <div id="tree-wrap" class="tree-wrap" title="支持将本地图片/文件直接拖拽到此处上传"></div>
+
+        <div id="outline-box" class="outline-box">
+          <div class="outline-head">
+            <span>文档大纲</span>
+            <span id="outline-count">0</span>
+          </div>
+          <div id="outline-list" class="outline-list"></div>
+        </div>
+      </aside>
+
+      <div id="splitter-left" class="splitter" title="拖动调整文件树宽度"></div>
+
+      <!-- Center Pane: Code Editor or Figure Preview -->
+      <div id="pane-center" class="pane-center">
+        <div id="fmt-bar" class="fmt-bar">
+          <button data-wrap="\textbf{" data-end="}" title="加粗"><b>B</b></button>
+          <button data-wrap="\textit{" data-end="}" title="斜体"><i>I</i></button>
+          <button data-wrap="\cite{" data-end="}" title="插入引用">\cite</button>
+          <button data-wrap="\ref{" data-end="}" title="插入交叉引用">\ref</button>
+          <span class="fmt-sep"></span>
+          <button id="btn-snip-fig" title="插入图像环境模板">+Figure</button>
+          <button id="btn-snip-tab" title="插入三线表模板">+Table</button>
+          <button id="btn-snip-eq" title="插入公式环境">+Eq</button>
+          <button id="btn-comment" title="注释 / 取消注释选中行 (Cmd+/)">% ⌘/</button>
+          <button id="btn-find" title="查找与替换 (Cmd+F)">查找 ⌘F</button>
+          <div class="spacer"></div>
+          <span id="cursor-pos" style="font-family:var(--mono);font-size:11px;color:var(--muted);">Ln 1, Col 1</span>
+        </div>
+
+        <div id="find-bar" class="find-bar">
+          <input id="find-input" type="text" placeholder="查找内容…" />
+          <input id="replace-input" type="text" placeholder="替换为…" />
+          <button id="btn-find-next">下一个</button>
+          <button id="btn-replace-one">替换</button>
+          <button id="btn-replace-all">全部替换</button>
+          <div class="spacer"></div>
+          <button id="btn-close-find">✕</button>
+        </div>
+
+        <div id="editor-wrap" class="editor-wrap">
+          <div id="gutter" class="gutter"></div>
+          <div class="editor-stage">
+            <div id="line-highlight" class="line-highlight"></div>
+            <textarea id="editor" spellcheck="false" placeholder="在左侧选择或新建 .tex 文件…"></textarea>
+          </div>
+        </div>
+
+        <div id="asset-view" class="asset-view hidden">
+          <div class="asset-card">
+            <img id="asset-img" alt="Preview" />
+          </div>
+          <div id="asset-meta" class="asset-meta"></div>
+          <div class="asset-btns">
+            <button id="btn-copy-inc" class="blue">复制 \includegraphics</button>
+            <button id="btn-copy-figenv">复制完整 \begin{figure} 模板</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Pane: PDF Viewer -->
+      <div id="pane-pdf" class="pane-pdf">
+        <div class="pdf-bar">
+          <span id="pdf-info">PDF 预览</span>
+          <span class="sync-hint" title="在任意 PDF 页面上双击（或按住 Cmd 单击），即可反向跳转到对应的 .tex 源码行">双击页面 → 定位源码</span>
+          <div class="spacer"></div>
+          <button id="btn-prev-page" title="上一页">‹</button>
+          <span id="page-indicator">0 / 0</span>
+          <button id="btn-next-page" title="下一页">›</button>
+          <button id="btn-zoom-out" title="缩小">−</button>
+          <span id="zoom-label">100%</span>
+          <button id="btn-zoom-in" title="放大">+</button>
+          <button id="btn-zoom-fit" title="适应宽度">适宽</button>
+          <button id="btn-open-ext" title="用 macOS 预览打开 PDF">外部打开</button>
+        </div>
+        <div id="pdf-scroll" class="pdf-scroll">
+          <div id="pdf-empty" class="pdf-empty">暂无 PDF，点击上方「⟳ 编译 ⌘S」生成预览</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Diagnostics & Log Drawer -->
+    <div id="log-drawer" class="log-drawer">
+      <div class="log-head">
+        <div class="seg">
+          <button id="tab-diag" class="active">问题定位 (<span id="diag-count">0</span>)</button>
+          <button id="tab-rawlog">原始日志</button>
+        </div>
+        <span id="log-summary" style="color:var(--muted);">尚未编译</span>
+        <div class="spacer"></div>
+        <button id="btn-close-logs">收起</button>
+      </div>
+      <div id="diag-list" class="diag-list">
+        <div style="padding:10px;color:var(--muted);">点击「编译 ⌘S」后，错误与警告会显示在此处，点击任意条目可直接跳转到对应源码行。</div>
+      </div>
+      <pre id="log-body" class="hidden"></pre>
+    </div>
+  </div>
+
+  <!-- Electron-safe Modal -->
+  <div id="modal-backdrop" class="modal-backdrop">
+    <div class="modal">
+      <div id="modal-title" class="modal-title"></div>
+      <div id="modal-desc" class="modal-desc hidden"></div>
+      <input id="modal-input" type="text" spellcheck="false" />
+      <div class="modal-btns">
+        <button id="modal-cancel">取消</button>
+        <button id="modal-confirm" class="blue">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const STORAGE_KEY_LAST_DIR = 'latex_studio_last_dir';
+    const STORAGE_KEY_RECENT = 'latex_studio_recent_dirs';
+    const LINE_HEIGHT = 20;
+
+    const state = {
+      dir: '',
+      tree: [],
+      flatFiles: [],
+      collapsedDirs: new Set(),
+      selectedDir: '', // relative folder for new file / upload ('' = root)
+      showBuild: false,
+      mainTex: '',
+      compiler: 'pdflatex',
+      file: '',
+      fileKind: 'text',
+      pdfFile: '',
+      pdfDpi: 160,
+      mtimeMs: 0,
+      pdfMtimeMs: 0,
+      pageCount: 0,
+      currentPage: 1,
+      zoom: 100,
+      dirty: false,
+      compiling: false,
+      layout: 'split',
+      diagnostics: [],
+      syncHighlightLine: 0,
+      autoTimer: null,
+    };
+    let homePrefix = '';
+
+    function showToast(msg, ms = 2200) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.remove('show'), ms);
+    }
+
+    function setStatus(text, cls = '') {
+      const el = $('status-pill');
+      el.textContent = text;
+      el.className = 'status' + (cls ? ' ' + cls : '');
+    }
+
+    function relToRoot(absPath) {
+      if (!absPath || !state.dir) return absPath || '';
+      if (absPath === state.dir) return '';
+      return absPath.startsWith(state.dir + '/') ? absPath.slice(state.dir.length + 1) : absPath;
+    }
+
+    /* Electron-safe Prompt & Confirm Modal */
+    function openModal({ title, desc = '', placeholder = '', value = '', showInput = true, danger = false, confirmText = '确定' }) {
+      return new Promise((resolvePromise) => {
+        $('modal-title').textContent = title;
+        const descEl = $('modal-desc');
+        if (desc) { descEl.textContent = desc; descEl.classList.remove('hidden'); }
+        else { descEl.classList.add('hidden'); }
+
+        const inp = $('modal-input');
+        if (showInput) {
+          inp.classList.remove('hidden');
+          inp.placeholder = placeholder;
+          inp.value = value;
+        } else {
+          inp.classList.add('hidden');
+        }
+
+        const okBtn = $('modal-confirm');
+        okBtn.textContent = confirmText;
+        okBtn.className = danger ? 'danger' : 'blue';
+        $('modal-backdrop').classList.add('open');
+
+        if (showInput) {
+          setTimeout(() => { inp.focus(); inp.select(); }, 20);
+        } else {
+          setTimeout(() => okBtn.focus(), 20);
+        }
+
+        const cleanup = (val) => {
+          $('modal-backdrop').classList.remove('open');
+          okBtn.onclick = null;
+          $('modal-cancel').onclick = null;
+          inp.onkeydown = null;
+          resolvePromise(val);
+        };
+
+        okBtn.onclick = () => cleanup(showInput ? inp.value.trim() : true);
+        $('modal-cancel').onclick = () => cleanup(null);
+        inp.onkeydown = (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); cleanup(inp.value.trim()); }
+          else if (e.key === 'Escape') { e.preventDefault(); cleanup(null); }
+        };
+      });
+    }
+
+    /* Recent Directories */
+    function getRecentDirs() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(STORAGE_KEY_RECENT) || '[]');
+        return Array.isArray(arr) ? arr.filter((x) => typeof x === 'string' && x) : [];
+      } catch { return []; }
+    }
+
+    function saveRecentDir(dir) {
+      if (!dir) return;
+      try {
+        localStorage.setItem(STORAGE_KEY_LAST_DIR, dir);
+        const list = [dir, ...getRecentDirs().filter((d) => d !== dir)].slice(0, 8);
+        localStorage.setItem(STORAGE_KEY_RECENT, JSON.stringify(list));
+        renderRecentDirs(list);
+      } catch {}
+    }
+
+    function renderRecentDirs(list) {
+      const sel = $('recent-dirs');
+      if (!list.length) { sel.classList.add('hidden'); return; }
+      sel.classList.remove('hidden');
+      sel.innerHTML = '<option value="">最近项目…</option>';
+      for (const d of list) {
+        const opt = document.createElement('option');
+        opt.value = d;
+        const parts = d.split('/').filter(Boolean);
+        opt.textContent = parts.length >= 2 ? `${parts[parts.length - 2]}/${parts[parts.length - 1]}` : d;
+        opt.title = d;
+        sel.appendChild(opt);
+      }
+    }
+
+    function normalizeInputPath(raw) {
+      let p = (raw || '').trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
+      if (p.startsWith('~/') && homePrefix) p = homePrefix + p.slice(1);
+      else if (p === '~' && homePrefix) p = homePrefix;
+      return p;
+    }
+
+    /* Gutter & Diagnostics Markers */
+    function updateGutter() {
+      const lineCount = $('editor').value.split('\n').length;
+      const errMap = new Map();
+      const warnMap = new Map();
+      for (const d of state.diagnostics) {
+        const sameFile = !d.file || d.file === state.file || (!d.file && state.file === state.mainTex);
+        if (sameFile && d.line) {
+          if (d.level === 'error' && !errMap.has(d.line)) errMap.set(d.line, d.message);
+          else if (d.level === 'warning' && !warnMap.has(d.line)) warnMap.set(d.line, d.message);
+        }
+      }
+
+      const frag = document.createDocumentFragment();
+      for (let i = 1; i <= lineCount; i++) {
+        const div = document.createElement('div');
+        let cls = 'gutter-line';
+        if (errMap.has(i)) { cls += ' err'; div.title = `错误: ${errMap.get(i)}`; }
+        else if (warnMap.has(i)) { cls += ' warn'; div.title = `警告: ${warnMap.get(i)}`; }
+        if (state.syncHighlightLine === i) cls += ' sync-hit';
+        div.className = cls;
+        div.textContent = String(i);
+        frag.appendChild(div);
+      }
+      const g = $('gutter');
+      g.innerHTML = '';
+      g.appendChild(frag);
+      g.scrollTop = $('editor').scrollTop;
+    }
+
+    /* Outline Parser */
+    function updateOutline() {
+      const listEl = $('outline-list');
+      if (state.fileKind !== 'text' || !state.file.toLowerCase().endsWith('.tex')) {
+        listEl.innerHTML = '<div style="padding:6px 8px;color:var(--muted);font-size:11px;">打开 .tex 文件显示章节大纲</div>';
+        $('outline-count').textContent = '0';
+        return;
+      }
+      const lines = $('editor').value.split('\n');
+      const items = [];
+      const secRe = /^\s*\\(section|subsection|subsubsection)\*?\{([^}]*)\}/;
+      const envRe = /^\s*\\begin\{(figure\*?|table\*?)\}/;
+
+      for (let i = 0; i < lines.length; i++) {
+        const ln = lines[i];
+        if (ln.trim().startsWith('%')) continue;
+        const m = ln.match(secRe);
+        if (m) {
+          const lvl = m[1] === 'section' ? 1 : m[1] === 'subsection' ? 2 : 3;
+          items.push({ line: i + 1, lvl, title: m[2].trim() || m[1] });
+          continue;
+        }
+        const em = ln.match(envRe);
+        if (em) {
+          // look ahead up to 12 lines for \caption{...}
+          let cap = '';
+          for (let k = i; k < Math.min(lines.length, i + 14); k++) {
+            const cm = lines[k].match(/\\caption\{([^}]*)\}/);
+            if (cm) { cap = cm[1].trim(); break; }
+          }
+          const icon = em[1].startsWith('figure') ? '🖼 Fig' : '📊 Tab';
+          items.push({ line: i + 1, lvl: 2, title: `${icon}${cap ? ': ' + cap : ''}` });
+        }
+      }
+
+      $('outline-count').textContent = String(items.length);
+      if (!items.length) {
+        listEl.innerHTML = '<div style="padding:6px 8px;color:var(--muted);font-size:11px;">暂无 \\section 章节</div>';
+        return;
+      }
+      listEl.innerHTML = '';
+      for (const it of items) {
+        const row = document.createElement('div');
+        row.className = `outline-item lvl-${it.lvl}`;
+        row.textContent = it.title;
+        row.title = `第 ${it.line} 行: ${it.title}`;
+        row.onclick = () => scrollToEditorLine(it.line, true);
+        listEl.appendChild(row);
+      }
+    }
+
+    /* Jump & Highlight Line in Editor */
+    function scrollToEditorLine(lineNum, flash = true) {
+      const ed = $('editor');
+      const lines = ed.value.split('\n');
+      const clamped = Math.max(1, Math.min(lines.length, lineNum));
+      let charIdx = 0;
+      for (let i = 0; i < clamped - 1; i++) charIdx += lines[i].length + 1;
+
+      ed.focus();
+      ed.setSelectionRange(charIdx, charIdx + (lines[clamped - 1]?.length || 0));
+      const targetScroll = Math.max(0, (clamped - 1) * LINE_HEIGHT - ed.clientHeight * 0.35);
+      ed.scrollTop = targetScroll;
+      $('gutter').scrollTop = targetScroll;
+      updateCursorPos();
+
+      if (flash) {
+        state.syncHighlightLine = clamped;
+        updateGutter();
+        const hl = $('line-highlight');
+        hl.style.top = `${10 + (clamped - 1) * LINE_HEIGHT - ed.scrollTop}px`;
+        hl.classList.add('visible');
+        clearTimeout(scrollToEditorLine._t);
+        scrollToEditorLine._t = setTimeout(() => {
+          hl.classList.remove('visible');
+          state.syncHighlightLine = 0;
+          updateGutter();
+        }, 1800);
+      }
+    }
+
+    function updateCursorPos() {
+      const ed = $('editor');
+      const upto = ed.value.slice(0, ed.selectionStart);
+      const parts = upto.split('\n');
+      const ln = parts.length;
+      const col = parts[parts.length - 1].length + 1;
+      $('cursor-pos').textContent = `Ln ${ln}, Col ${col}`;
+      return { line: ln, col };
+    }
+
+    /* File Tree Rendering */
+    function iconForNode(node) {
+      if (node.type === 'dir') return state.collapsedDirs.has(node.relPath) ? '▸ 📁' : '▾ 📂';
+      if (node.ext === '.tex') return '📄';
+      if (node.ext === '.bib') return '📚';
+      if (node.kind === 'image' || node.kind === 'vector') return '🖼';
+      if (node.ext === '.cls' || node.ext === '.sty' || node.ext === '.bst') return '🧩';
+      return '📝';
+    }
+
+    function updateTargetDirLabel() {
+      $('side-target').textContent = `目标目录: /${state.selectedDir || ' (根目录)'}`;
+    }
+
+    function renderTree() {
+      const wrap = $('tree-wrap');
+      wrap.innerHTML = '';
+
+      // Root row (click to select root folder for new file / upload)
+      const rootRow = document.createElement('div');
+      rootRow.className = 'tree-row' + (state.selectedDir === '' ? ' selected-dir' : '');
+      rootRow.innerHTML = `<span>🏠</span><span class="tree-name" style="font-weight:600;">${state.dir.split('/').pop() || '/'}</span>`;
+      rootRow.onclick = () => { state.selectedDir = ''; updateTargetDirLabel(); renderTree(); };
+      wrap.appendChild(rootRow);
+
+      function buildNodes(nodes, depth) {
+        for (const n of nodes) {
+          const row = document.createElement('div');
+          const isActive = n.type === 'file' && n.path === state.file;
+          const isSelDir = n.type === 'dir' && n.relPath === state.selectedDir;
+          row.className = 'tree-row' + (isActive ? ' active' : '') + (isSelDir ? ' selected-dir' : '');
+          row.style.paddingLeft = `${10 + depth * 13}px`;
+
+          const ico = document.createElement('span');
+          ico.textContent = iconForNode(n);
+          row.appendChild(ico);
+
+          const nm = document.createElement('span');
+          nm.className = 'tree-name';
+          nm.textContent = n.name;
+          nm.title = n.relPath;
+          row.appendChild(nm);
+
+          if (n.type === 'file' && n.path === state.mainTex) {
+            const tag = document.createElement('span');
+            tag.className = 'tree-tag';
+            tag.textContent = '主';
+            tag.title = '当前编译主文档';
+            row.appendChild(tag);
+          }
+
+          const acts = document.createElement('span');
+          acts.className = 'tree-actions';
+
+          if (n.type === 'file' && n.ext === '.tex' && n.path !== state.mainTex) {
+            const bMain = document.createElement('button');
+            bMain.textContent = '★';
+            bMain.title = '设为编译主文档 (Main .tex)';
+            bMain.onclick = async (e) => { e.stopPropagation(); await setMainTex(n.path); };
+            acts.appendChild(bMain);
+          }
+
+          if (n.type === 'file' && (n.kind === 'image' || n.kind === 'vector')) {
+            const bIns = document.createElement('button');
+            bIns.textContent = '⎘';
+            bIns.title = '复制 \\includegraphics 路径';
+            bIns.onclick = (e) => {
+              e.stopPropagation();
+              navigator.clipboard?.writeText(`\\includegraphics[width=\\textwidth]{${n.relPath}}`);
+              showToast(`已复制 \\includegraphics{${n.relPath}}`);
+            };
+            acts.appendChild(bIns);
+          }
+
+          const bRen = document.createElement('button');
+          bRen.textContent = '✎';
+          bRen.title = '重命名或移动';
+          bRen.onclick = async (e) => { e.stopPropagation(); await renameEntry(n); };
+          acts.appendChild(bRen);
+
+          const bDel = document.createElement('button');
+          bDel.textContent = '✕';
+          bDel.title = '删除';
+          bDel.onclick = async (e) => { e.stopPropagation(); await deleteEntry(n); };
+          acts.appendChild(bDel);
+
+          row.appendChild(acts);
+
+          row.onclick = async () => {
+            if (n.type === 'dir') {
+              state.selectedDir = n.relPath;
+              if (state.collapsedDirs.has(n.relPath)) state.collapsedDirs.delete(n.relPath);
+              else state.collapsedDirs.add(n.relPath);
+              updateTargetDirLabel();
+              renderTree();
+            } else {
+              const parentRel = n.relPath.includes('/') ? n.relPath.slice(0, n.relPath.lastIndexOf('/')) : '';
+              state.selectedDir = parentRel;
+              updateTargetDirLabel();
+              await openFile(n.path);
+            }
+          };
+
+          wrap.appendChild(row);
+
+          if (n.type === 'dir' && !state.collapsedDirs.has(n.relPath) && n.children?.length) {
+            buildNodes(n.children, depth + 1);
+          }
+        }
+      }
+
+      buildNodes(state.tree, 1);
+      $('main-tex-badge').textContent = state.mainTex ? `主文档: ${relToRoot(state.mainTex)}` : '未指定主 .tex';
+    }
+
+    /* Project Tree Loader */
+    async function loadProject(targetDir = '', preferredFile = '') {
+      const qs = new URLSearchParams();
+      if (targetDir) qs.set('dir', targetDir);
+      if (state.showBuild) qs.set('showBuild', '1');
+
+      const res = await fetch(`/api/tree?${qs.toString()}`);
+      const data = await res.json();
+      if (data.homeDir && !homePrefix) homePrefix = data.homeDir;
+
+      if (!data.ok) {
+        setStatus(data.error || '目录加载失败', 'err');
+        showToast(data.error || '目录不存在');
+        return false;
+      }
+
+      if (data.needsSetup) {
+        state.dir = '';
+        $('tree-wrap').innerHTML = '<div style="padding:12px 10px;color:var(--muted);font-size:11.5px;line-height:1.5;">欢迎使用 <b>LaTeX Studio</b>！<br/>请在上方输入任意本地 LaTeX 文件夹路径（如 <code>~/Desktop/my-paper</code>）并点击「切换项目」。</div>';
+        $('active-file-crumb').textContent = '未选择项目';
+        $('main-tex-badge').textContent = '';
+        $('editor').placeholder = '在上方地址栏粘贴本地 LaTeX 项目目录路径后即可开始编辑与实时编译…';
+        setStatus('请选择项目目录');
+        $('dir-input').focus();
+        return true;
+      }
+
+      state.dir = data.dir;
+      state.tree = data.tree || [];
+      state.flatFiles = data.flatFiles || [];
+      state.mainTex = data.mainTex || '';
+      state.compiler = data.compiler || 'pdflatex';
+      $('compiler-select').value = state.compiler;
+
+      if (!homePrefix) {
+        const m = data.dir.match(/^(\/Users\/[^/]+)/);
+        if (m) homePrefix = m[1];
+      }
+      $('dir-input').value = data.dir;
+      saveRecentDir(data.dir);
+
+      if (state.selectedDir && !state.flatFiles.some((f) => f.relPath.startsWith(state.selectedDir + '/'))) {
+        state.selectedDir = '';
+      }
+      updateTargetDirLabel();
+
+      const nextFile = (preferredFile && state.flatFiles.some((f) => f.path === preferredFile))
+        ? preferredFile
+        : (state.file && state.flatFiles.some((f) => f.path === state.file))
+          ? state.file
+          : (state.mainTex || state.flatFiles.find((f) => f.kind === 'text')?.path || '');
+
+      renderTree();
+
+      if (nextFile) {
+        await openFile(nextFile);
+      } else {
+        state.file = '';
+        $('active-file-crumb').textContent = '空项目';
+        $('editor').value = '';
+        updateGutter();
+        updateOutline();
+        setStatus('可新建 .tex 文件');
+      }
+
+      if (data.pdfExists && data.pdfFile) {
+        if (data.pdfFile !== state.pdfFile || Math.abs(data.pdfMtimeMs - state.pdfMtimeMs) > 500) {
+          await refreshPdf(data.pdfFile, data.pdfMtimeMs);
+        }
+      }
+      return true;
+    }
+
+    async function setMainTex(texPath) {
+      await fetch('/api/project-config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dir: state.dir, mainTex: texPath }),
+      });
+      state.mainTex = texPath;
+      renderTree();
+      showToast(`已设为主文档: ${relToRoot(texPath)}`);
+      await openFile(texPath);
+    }
+
+    /* Open Text File or Preview Image/Vector Asset */
+    async function openFile(filePath, targetLine = 0) {
+      if (state.dirty && state.file && state.file !== filePath && state.fileKind === 'text') {
+        await saveFile(false);
+      }
+      setStatus('读取中…', 'busy');
+      const qs = new URLSearchParams({ file: filePath, mainTex: state.mainTex || '' });
+      const res = await fetch(`/api/read?${qs.toString()}`);
+      const data = await res.json();
+      if (!data.ok) {
+        setStatus(data.error || '读取失败', 'err');
+        return;
+      }
+
+      state.file = data.file;
+      state.fileKind = data.kind;
+      state.mtimeMs = data.mtimeMs;
+      state.dirty = false;
+      $('active-file-crumb').textContent = relToRoot(data.file);
+      $('external-banner').classList.remove('show');
+      renderTree();
+
+      if (data.kind === 'text') {
+        $('asset-view').classList.add('hidden');
+        $('editor-wrap').classList.remove('hidden');
+        $('fmt-bar').classList.remove('hidden');
+        $('editor').value = data.content;
+        updateGutter();
+        updateOutline();
+        updateCursorPos();
+        if (targetLine > 0) {
+          scrollToEditorLine(targetLine, true);
+        }
+      } else if (data.kind === 'image' || data.kind === 'vector') {
+        $('editor-wrap').classList.add('hidden');
+        $('fmt-bar').classList.add('hidden');
+        $('find-bar').classList.remove('open');
+        $('asset-view').classList.remove('hidden');
+        const rel = relToRoot(data.file);
+        const kb = (data.size / 1024).toFixed(1);
+        const img = $('asset-img');
+        img.onload = () => {
+          $('asset-meta').textContent = `${rel}  ·  ${img.naturalWidth}×${img.naturalHeight} px  ·  ${kb} KB`;
+        };
+        img.src = `/api/asset?file=${encodeURIComponent(data.file)}&t=${Math.floor(data.mtimeMs)}`;
+        $('asset-meta').textContent = `${rel}  ·  ${kb} KB (渲染预览中…)`;
+
+        $('btn-copy-inc').onclick = () => {
+          const s = `\\includegraphics[width=0.9\\textwidth]{${rel}}`;
+          navigator.clipboard?.writeText(s);
+          showToast('已复制 \\includegraphics 代码');
+        };
+        $('btn-copy-figenv').onclick = () => {
+          const labelKey = rel.replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+          const s = [
+            '\\begin{figure}[t]',
+            '  \\centering',
+            `  \\includegraphics[width=0.9\\textwidth]{${rel}}`,
+            '  \\caption{Caption text here.}',
+            `  \\label{fig:${labelKey}}`,
+            '\\end{figure}',
+          ].join('\n');
+          navigator.clipboard?.writeText(s);
+          showToast('已复制完整 figure 环境代码');
+        };
+      } else {
+        $('editor-wrap').classList.add('hidden');
+        $('fmt-bar').classList.add('hidden');
+        $('asset-view').classList.remove('hidden');
+        $('asset-img').removeAttribute('src');
+        $('asset-meta').textContent = `${relToRoot(data.file)} · 二进制文件 (${(data.size / 1024).toFixed(1)} KB)`;
+      }
+
+      if (data.pdfExists && data.pdfFile) {
+        if (data.pdfFile !== state.pdfFile || Math.abs(data.pdfMtimeMs - state.pdfMtimeMs) > 500 || !state.pageCount) {
+          await refreshPdf(data.pdfFile, data.pdfMtimeMs);
+        }
+        setStatus('就绪', 'ok');
+      } else {
+        setStatus('未编译');
+      }
+    }
+
+    /* Save & Compile */
+    async function saveFile(andCompile) {
+      if (state.compiling) return;
+      clearTimeout(state.autoTimer);
+
+      const targetMain = state.mainTex || (state.file.endsWith('.tex') ? state.file : '');
+      if (andCompile && !targetMain) {
+        showToast('请先创建或指定一个主 .tex 文件');
+        return;
+      }
+
+      state.compiling = Boolean(andCompile);
+      $('btn-compile').disabled = state.compiling;
+      setStatus(andCompile ? '编译中…' : '保存中…', 'busy');
+
+      try {
+        let compileResult = null;
+        if (state.file && state.fileKind === 'text') {
+          const res = await fetch('/api/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              file: state.file,
+              content: $('editor').value,
+              compile: Boolean(andCompile),
+              mainTex: targetMain,
+              compiler: state.compiler,
+            }),
+          });
+          const data = await res.json();
+          if (!data.ok) {
+            setStatus(data.error || '保存失败', 'err');
+            return;
+          }
+          state.mtimeMs = data.mtimeMs;
+          state.dirty = false;
+          $('active-file-crumb').textContent = relToRoot(state.file);
+          $('external-banner').classList.remove('show');
+          updateOutline();
+          compileResult = data.compile || null;
+        } else if (andCompile) {
+          const cRes = await fetch('/api/compile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mainTex: targetMain, compiler: state.compiler }),
+          });
+          compileResult = await cRes.json();
+        }
+
+        if (andCompile && compileResult) {
+          handleCompileResult(compileResult);
+        } else if (!andCompile) {
+          setStatus('已保存', 'ok');
+        }
+      } catch (e) {
+        setStatus('请求异常', 'err');
+        $('log-body').textContent = String(e);
+      } finally {
+        state.compiling = false;
+        $('btn-compile').disabled = false;
+      }
+    }
+
+    async function handleCompileResult(c) {
+      state.diagnostics = Array.isArray(c.diagnostics) ? c.diagnostics : [];
+      $('log-body').textContent = c.logTail || '';
+      renderDiagnostics();
+      updateGutter();
+
+      const sec = ((c.durationMs || 0) / 1000).toFixed(1);
+      const errCnt = c.errors?.length || 0;
+      const warnCnt = c.warnings?.length || 0;
+      $('btn-logs').textContent = errCnt ? `日志 (${errCnt}错)` : warnCnt ? `日志 (${warnCnt}警)` : '日志';
+
+      if (c.ok && c.pdfExists) {
+        state.pdfMtimeMs = c.pdfMtimeMs;
+        await refreshPdf(c.pdfFile, c.pdfMtimeMs);
+        const pages = c.pageCount ? `${c.pageCount} 页 · ` : '';
+        setStatus(`编译成功 (${pages}${sec}s)`, 'ok');
+        $('log-summary').textContent = `编译成功 (${relToRoot(c.mainTex)}) · ${errCnt} 错误 · ${warnCnt} 警告 · ${sec}s`;
+      } else {
+        setStatus(`编译失败 (${errCnt || 1} 错)`, 'err');
+        $('log-summary').textContent = `编译失败 (exit ${c.exitCode}) · ${errCnt} 错误 · ${warnCnt} 警告`;
+        $('log-drawer').classList.add('open');
+        if (c.pdfExists) {
+          await refreshPdf(c.pdfFile, c.pdfMtimeMs);
+        }
+      }
+    }
+
+    function renderDiagnostics() {
+      const box = $('diag-list');
+      $('diag-count').textContent = String(state.diagnostics.length);
+      if (!state.diagnostics.length) {
+        box.innerHTML = '<div style="padding:10px;color:var(--ok);">✓ 没有检测到编译错误或警告。</div>';
+        return;
+      }
+      box.innerHTML = '';
+      for (const d of state.diagnostics) {
+        const row = document.createElement('div');
+        row.className = 'diag-item';
+        const badge = document.createElement('span');
+        badge.className = `diag-badge ${d.level}`;
+        badge.textContent = d.level === 'error' ? '错误' : '警告';
+        row.appendChild(badge);
+
+        const loc = document.createElement('span');
+        loc.className = 'diag-loc';
+        const fLabel = d.relFile || (d.file ? relToRoot(d.file) : relToRoot(state.mainTex));
+        loc.textContent = d.line ? `${fLabel}:${d.line}` : fLabel;
+        row.appendChild(loc);
+
+        const msg = document.createElement('span');
+        msg.textContent = d.message;
+        row.appendChild(msg);
+
+        row.onclick = async () => {
+          const targetFile = d.file || state.mainTex || state.file;
+          if (targetFile && targetFile !== state.file) {
+            await openFile(targetFile, d.line || 1);
+          } else if (d.line) {
+            scrollToEditorLine(d.line, true);
+          }
+        };
+        box.appendChild(row);
+      }
+    }
+
+    /* PDF Rendering & Bidirectional SyncTeX */
+    function applyZoom() {
+      $('zoom-label').textContent = `${state.zoom}%`;
+      document.querySelectorAll('.pdf-page-card').forEach((card) => {
+        card.style.width = `${state.zoom}%`;
+      });
+    }
+
+    async function refreshPdf(pdfFile, ts) {
+      if (!pdfFile) return;
+      state.pdfFile = pdfFile;
+      const scrollEl = $('pdf-scroll');
+      const prevScrollTop = scrollEl.scrollTop;
+
+      try {
+        const res = await fetch(`/api/pdf-pages?file=${encodeURIComponent(pdfFile)}&t=${ts || Date.now()}`);
+        const data = await res.json();
+        if (!data.ok || !data.pageCount) {
+          scrollEl.innerHTML = `<div class="pdf-empty">PDF 渲染失败：${data.error || '请点击编译重试'}</div>`;
+          $('pdf-info').textContent = '渲染失败';
+          return;
+        }
+        state.pageCount = data.pageCount;
+        state.pdfDpi = data.dpi || 160;
+        state.pdfMtimeMs = data.mtimeMs || ts || Date.now();
+        state.currentPage = Math.min(Math.max(1, state.currentPage), data.pageCount);
+
+        const budgetNote = data.pageCount > 10 ? ' (超 8+2 页上限!)' : data.pageCount > 8 ? ' (含参考文献)' : '';
+        $('pdf-info').textContent = `共 ${data.pageCount} 页${budgetNote}`;
+        $('page-indicator').textContent = `${state.currentPage} / ${data.pageCount}`;
+
+        const frag = document.createDocumentFragment();
+        for (const p of data.pages) {
+          const card = document.createElement('div');
+          card.className = 'pdf-page-card';
+          card.dataset.page = String(p);
+          card.style.width = `${state.zoom}%`;
+
+          const img = document.createElement('img');
+          img.alt = `Page ${p}`;
+          img.draggable = false;
+          img.src = `/api/pdf-page?file=${encodeURIComponent(pdfFile)}&page=${p}&t=${state.pdfMtimeMs}`;
+
+          const lbl = document.createElement('span');
+          lbl.className = 'pdf-page-label';
+          lbl.textContent = `${p} / ${data.pageCount}`;
+
+          card.appendChild(img);
+          card.appendChild(lbl);
+
+          const triggerInverseSync = async (e) => {
+            e.preventDefault();
+            if (!img.naturalWidth || !img.naturalHeight) return;
+            const rect = img.getBoundingClientRect();
+            const relX = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            const relY = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+
+            // Visual click ripple
+            const rip = document.createElement('div');
+            rip.className = 'click-ripple';
+            rip.style.left = `${relX * 100}%`;
+            rip.style.top = `${relY * 100}%`;
+            card.appendChild(rip);
+            setTimeout(() => rip.remove(), 700);
+
+            // Convert image pixels -> 72 DPI PostScript points
+            const pageWidthPt = (img.naturalWidth * 72) / state.pdfDpi;
+            const pageHeightPt = (img.naturalHeight * 72) / state.pdfDpi;
+            const xPt = relX * pageWidthPt;
+            const yPt = relY * pageHeightPt;
+
+            await synctexInverseJump(p, xPt, yPt);
+          };
+
+          card.addEventListener('dblclick', triggerInverseSync);
+          card.addEventListener('click', (e) => {
+            if (e.metaKey || e.ctrlKey) triggerInverseSync(e);
+          });
+
+          frag.appendChild(card);
+        }
+        scrollEl.innerHTML = '';
+        scrollEl.appendChild(frag);
+        scrollEl.scrollTop = prevScrollTop;
+      } catch (e) {
+        scrollEl.innerHTML = `<div class="pdf-empty">加载 PDF 出错：${String(e)}</div>`;
+      }
+    }
+
+    /* PDF -> TeX (Inverse SyncTeX) */
+    async function synctexInverseJump(page, xPt, yPt) {
+      if (!state.pdfFile) return;
+      const qs = new URLSearchParams({
+        pdf: state.pdfFile,
+        page: String(page),
+        x: xPt.toFixed(2),
+        y: yPt.toFixed(2),
+      });
+      const res = await fetch(`/api/synctex-inverse?${qs.toString()}`);
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(data.error || '请先点击一次「编译 ⌘S」生成 SyncTeX 索引');
+        return;
+      }
+      if (state.layout === 'pdf') applyLayout('split');
+      if (data.file !== state.file) {
+        await openFile(data.file, data.line);
+      } else {
+        scrollToEditorLine(data.line, true);
+      }
+      showToast(`已定位到 ${relToRoot(data.file)} : 第 ${data.line} 行`);
+    }
+
+    /* TeX -> PDF (Forward SyncTeX) */
+    async function synctexForwardJump() {
+      if (!state.pdfFile || !state.file || state.fileKind !== 'text') {
+        showToast('请先打开 .tex 文件并完成一次编译');
+        return;
+      }
+      const { line, col } = updateCursorPos();
+      const qs = new URLSearchParams({
+        pdf: state.pdfFile,
+        tex: state.file,
+        line: String(line),
+        col: String(col),
+      });
+      const res = await fetch(`/api/synctex-forward?${qs.toString()}`);
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(data.error || '未能定位到 PDF，请先编译');
+        return;
+      }
+      if (state.layout === 'editor') applyLayout('split');
+
+      const card = document.querySelector(`.pdf-page-card[data-page="${data.page}"]`);
+      if (!card) return;
+      const img = card.querySelector('img');
+
+      const drawHighlight = () => {
+        document.querySelectorAll('.synctex-box').forEach((el) => el.remove());
+        const pageWidthPt = ((img.naturalWidth || 1360) * 72) / state.pdfDpi;
+        const pageHeightPt = ((img.naturalHeight || 1760) * 72) / state.pdfDpi;
+
+        const leftPct = Math.max(0, Math.min(96, (data.h / pageWidthPt) * 100));
+        const topPt = Math.max(0, data.v - Math.max(10, data.H));
+        const topPct = Math.max(0, Math.min(98, (topPt / pageHeightPt) * 100));
+        const widthPct = Math.max(4, Math.min(100 - leftPct, (data.W / pageWidthPt) * 100));
+        const heightPct = Math.max(1.6, Math.min(25, ((Math.max(11, data.H) * 1.55) / pageHeightPt) * 100));
+
+        const box = document.createElement('div');
+        box.className = 'synctex-box';
+        box.style.left = `${leftPct}%`;
+        box.style.top = `${topPct}%`;
+        box.style.width = `${widthPct}%`;
+        box.style.height = `${heightPct}%`;
+        card.appendChild(box);
+
+        const scrollEl = $('pdf-scroll');
+        const cardTop = card.offsetTop;
+        const boxOffsetPx = (topPct / 100) * card.clientHeight;
+        scrollEl.scrollTo({
+          top: Math.max(0, cardTop + boxOffsetPx - scrollEl.clientHeight * 0.35),
+          behavior: 'smooth',
+        });
+
+        setTimeout(() => { box.style.opacity = '0'; setTimeout(() => box.remove(), 550); }, 2200);
+      };
+
+      if (img.complete && img.naturalWidth) drawHighlight();
+      else img.addEventListener('load', drawHighlight, { once: true });
+    }
+
+    function jumpToPdfPage(pageNum) {
+      if (!state.pageCount) return;
+      const p = Math.max(1, Math.min(state.pageCount, pageNum));
+      state.currentPage = p;
+      $('page-indicator').textContent = `${p} / ${state.pageCount}`;
+      const card = document.querySelector(`.pdf-page-card[data-page="${p}"]`);
+      if (card) $('pdf-scroll').scrollTo({ top: card.offsetTop - 10, behavior: 'smooth' });
+    }
+
+    /* File & Folder CRUD + Drag-and-Drop Upload */
+    async function createNewFile() {
+      const prefix = state.selectedDir ? `${state.selectedDir}/` : '';
+      const rel = await openModal({
+        title: '新建文件',
+        desc: '可输入文件名或带子目录路径（例如 sections/intro.tex 或 references.bib）',
+        placeholder: 'sections/intro.tex',
+        value: `${prefix}untitled.tex`,
+      });
+      if (!rel) return;
+      const res = await fetch('/api/create-file', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dir: state.dir, relPath: rel }),
+      });
+      const data = await res.json();
+      if (!data.ok) { showToast(data.error || '新建失败'); return; }
+      await loadProject(state.dir, data.path);
+      showToast(`已创建 ${rel}`);
+    }
+
+    async function createNewFolder() {
+      const prefix = state.selectedDir ? `${state.selectedDir}/` : '';
+      const rel = await openModal({
+        title: '新建文件夹',
+        desc: '例如创建 figures 存放论文主图，或创建 sections 存放章节文件',
+        placeholder: 'figures',
+        value: `${prefix}figures`,
+      });
+      if (!rel) return;
+      const res = await fetch('/api/mkdir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dir: state.dir, relPath: rel }),
+      });
+      const data = await res.json();
+      if (!data.ok) { showToast(data.error || '创建失败'); return; }
+      state.selectedDir = rel.replace(/^\/+|\/+$/g, '');
+      await loadProject(state.dir, state.file);
+      showToast(`已创建文件夹 ${rel}`);
+    }
+
+    async function renameEntry(node) {
+      const nextRel = await openModal({
+        title: `重命名 / 移动 ${node.type === 'dir' ? '文件夹' : '文件'}`,
+        desc: '修改相对路径即可直接移动到其他子文件夹',
+        value: node.relPath,
+      });
+      if (!nextRel || nextRel === node.relPath) return;
+      const res = await fetch('/api/rename', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dir: state.dir, oldPath: node.path, newRelPath: nextRel }),
+      });
+      const data = await res.json();
+      if (!data.ok) { showToast(data.error || '重命名失败'); return; }
+      if (state.mainTex === node.path) {
+        await setMainTex(data.newPath);
+      }
+      const reopen = state.file === node.path ? data.newPath : state.file;
+      await loadProject(state.dir, reopen);
+      showToast('已重命名');
+    }
+
+    async function deleteEntry(node) {
+      const ok = await openModal({
+        title: '确认删除',
+        desc: `确定要删除 ${node.type === 'dir' ? '文件夹及其所有内容' : '文件'} "${node.relPath}" 吗？此操作不可撤销。`,
+        showInput: false,
+        danger: true,
+        confirmText: '删除',
+      });
+      if (!ok) return;
+      const res = await fetch('/api/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dir: state.dir, targetPath: node.path }),
+      });
+      const data = await res.json();
+      if (!data.ok) { showToast(data.error || '删除失败'); return; }
+      if (state.file === node.path) state.file = '';
+      await loadProject(state.dir);
+      showToast(`已删除 ${node.name}`);
+    }
+
+    async function uploadFileList(fileList) {
+      if (!fileList?.length || !state.dir) return;
+      const targetFolder = state.selectedDir ? `${state.dir}/${state.selectedDir}` : state.dir;
+      setStatus(`上传中 (${fileList.length})…`, 'busy');
+      let lastPath = '';
+
+      for (const f of fileList) {
+        const base64 = await new Promise((res) => {
+          const reader = new FileReader();
+          reader.onload = () => res(String(reader.result || ''));
+          reader.readAsDataURL(f);
+        });
+        const resp = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dir: state.dir, targetFolder, fileName: f.name, base64 }),
+        });
+        const d = await resp.json();
+        if (d.ok) lastPath = d.path;
+      }
+      await loadProject(state.dir, lastPath || state.file);
+      showToast(`已上传 ${fileList.length} 个文件到 /${state.selectedDir || ''}`);
+    }
+
+    /* Editor Helpers: Snippets, Formatting, Commenting, Search/Replace */
+    function insertAtCursor(before, after = '', defaultInner = '') {
+      const ed = $('editor');
+      const s = ed.selectionStart;
+      const e = ed.selectionEnd;
+      const sel = ed.value.slice(s, e) || defaultInner;
+      const rep = before + sel + after;
+      ed.focus();
+      ed.setRangeText(rep, s, e, 'select');
+      ed.setSelectionRange(s + before.length, s + before.length + sel.length);
+      markDirty();
+    }
+
+    function toggleCommentLines() {
+      const ed = $('editor');
+      const val = ed.value;
+      const lineStart = val.lastIndexOf('\n', ed.selectionStart - 1) + 1;
+      let lineEnd = val.indexOf('\n', ed.selectionEnd);
+      if (lineEnd === -1) lineEnd = val.length;
+      const block = val.slice(lineStart, lineEnd);
+      const lines = block.split('\n');
+      const allCommented = lines.every((l) => /^\s*%/.test(l));
+      const updated = lines.map((l) => (allCommented ? l.replace(/^(\s*)%\s?/, '$1') : `% ${l}`)).join('\n');
+      ed.focus();
+      ed.setRangeText(updated, lineStart, lineEnd, 'select');
+      markDirty();
+    }
+
+    function markDirty() {
+      state.dirty = true;
+      $('active-file-crumb').textContent = `${relToRoot(state.file)} ●`;
+      updateGutter();
+      updateOutline();
+      setStatus('未保存 ●');
+      if ($('chk-auto').checked) {
+        clearTimeout(state.autoTimer);
+        state.autoTimer = setTimeout(() => saveFile(true), 1800);
+      }
+    }
+
+    /* Layout & Draggable Sidebar Splitter */
+    function applyLayout(layout) {
+      state.layout = layout;
+      document.querySelectorAll('.topbar .seg button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.layout === layout);
+      });
+      const ws = $('workspace');
+      ws.classList.toggle('vertical', layout === 'vertical');
+      $('pane-center').classList.toggle('hidden', layout === 'pdf');
+      $('pane-pdf').classList.toggle('hidden', layout === 'editor');
+    }
+
+    (() => {
+      const sp = $('splitter-left');
+      const sb = $('sidebar');
+      let dragging = false;
+      sp.addEventListener('mousedown', (e) => {
+        dragging = true;
+        sp.classList.add('dragging');
+        e.preventDefault();
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        const w = Math.max(150, Math.min(420, e.clientX));
+        sb.style.width = `${w}px`;
+      });
+      window.addEventListener('mouseup', () => {
+        if (dragging) { dragging = false; sp.classList.remove('dragging'); }
+      });
+    })();
+
+    /* Event Bindings */
+    $('btn-toggle-tree').onclick = () => {
+      $('sidebar').classList.toggle('hidden');
+      $('splitter-left').classList.toggle('hidden');
+    };
+    $('btn-compile').onclick = () => saveFile(true);
+    $('btn-sync-forward').onclick = () => synctexForwardJump();
+    $('compiler-select').onchange = async (e) => {
+      state.compiler = e.target.value;
+      if (state.dir) {
+        await fetch('/api/project-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dir: state.dir, compiler: state.compiler }),
+        });
+      }
+      showToast(`编译引擎已切换为 ${state.compiler}`);
+    };
+
+    $('btn-switch-dir').onclick = async () => {
+      const p = normalizeInputPath($('dir-input').value);
+      if (!p) return;
+      if (/\.(tex|bib|cls|sty|txt)$/i.test(p)) {
+        const idx = p.lastIndexOf('/');
+        await loadProject(idx > 0 ? p.slice(0, idx) : p, p);
+      } else {
+        await loadProject(p);
+      }
+    };
+    $('dir-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); $('btn-switch-dir').click(); }
+    });
+    $('recent-dirs').onchange = (e) => {
+      if (e.target.value) { loadProject(e.target.value); e.target.value = ''; }
+    };
+    $('btn-clean-aux').onclick = async () => {
+      if (!state.mainTex) return;
+      const res = await fetch('/api/clean', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mainTex: state.mainTex }),
+      });
+      const d = await res.json();
+      if (d.ok) {
+        await loadProject(state.dir, state.file);
+        showToast(`已清理 ${d.removed} 个编译临时文件`);
+      }
+    };
+
+    $('btn-new-file').onclick = createNewFile;
+    $('btn-new-folder').onclick = createNewFolder;
+    $('btn-upload').onclick = () => $('file-upload-input').click();
+    $('file-upload-input').onchange = (e) => {
+      uploadFileList(e.target.files);
+      e.target.value = '';
+    };
+    $('btn-toggle-build').onclick = () => {
+      state.showBuild = !state.showBuild;
+      showToast(state.showBuild ? '已显示编译临时文件' : '已隐藏编译临时文件');
+      loadProject(state.dir, state.file);
+    };
+    $('btn-refresh-tree').onclick = () => loadProject(state.dir, state.file);
+
+    // Drag & drop upload into file tree
+    const treeWrap = $('tree-wrap');
+    treeWrap.addEventListener('dragover', (e) => { e.preventDefault(); treeWrap.classList.add('drag-over'); });
+    treeWrap.addEventListener('dragleave', () => treeWrap.classList.remove('drag-over'));
+    treeWrap.addEventListener('drop', (e) => {
+      e.preventDefault();
+      treeWrap.classList.remove('drag-over');
+      if (e.dataTransfer?.files?.length) uploadFileList(e.dataTransfer.files);
+    });
+
+    // Formatting toolbar
+    document.querySelectorAll('#fmt-bar button[data-wrap]').forEach((b) => {
+      b.onclick = () => insertAtCursor(b.dataset.wrap, b.dataset.end || '', 'text');
+    });
+    $('btn-snip-fig').onclick = () => insertAtCursor(
+      '\\begin{figure}[t]\n  \\centering\n  \\includegraphics[width=0.9\\textwidth]{',
+      '}\n  \\caption{Caption.}\n  \\label{fig:example}\n\\end{figure}',
+      'figures/fig1.pdf',
+    );
+    $('btn-snip-tab').onclick = () => insertAtCursor(
+      '\\begin{table}[t]\n  \\centering\n  \\caption{Table caption.}\n  \\label{tab:example}\n  \\begin{tabular}{lcc}\n    \\hline\n    Method & Metric 1 & Metric 2 \\\\\n    \\hline\n    Baseline & 0.00 & 0.00 \\\\\n    \\hline\n  \\end{tabular}\n\\end{table}',
+      '',
+      '',
+    );
+    $('btn-snip-eq').onclick = () => insertAtCursor('\\begin{equation}\n  ', '\n  \\label{eq:1}\n\\end{equation}', 'y = f(x)');
+    $('btn-comment').onclick = toggleCommentLines;
+    $('btn-find').onclick = () => {
+      $('find-bar').classList.toggle('open');
+      if ($('find-bar').classList.contains('open')) $('find-input').focus();
+    };
+    $('btn-close-find').onclick = () => $('find-bar').classList.remove('open');
+
+    // Find & Replace
+    $('btn-find-next').onclick = () => {
+      const q = $('find-input').value;
+      if (!q) return;
+      const ed = $('editor');
+      let idx = ed.value.indexOf(q, ed.selectionEnd);
+      if (idx === -1) idx = ed.value.indexOf(q, 0);
+      if (idx === -1) { showToast('未找到匹配项'); return; }
+      ed.focus();
+      ed.setSelectionRange(idx, idx + q.length);
+      const ln = ed.value.slice(0, idx).split('\n').length;
+      ed.scrollTop = Math.max(0, (ln - 1) * LINE_HEIGHT - ed.clientHeight * 0.35);
+      $('gutter').scrollTop = ed.scrollTop;
+      updateCursorPos();
+    };
+    $('btn-replace-one').onclick = () => {
+      const q = $('find-input').value;
+      const r = $('replace-input').value;
+      if (!q) return;
+      const ed = $('editor');
+      if (ed.value.slice(ed.selectionStart, ed.selectionEnd) === q) {
+        ed.setRangeText(r, ed.selectionStart, ed.selectionEnd, 'end');
+        markDirty();
+      }
+      $('btn-find-next').click();
+    };
+    $('btn-replace-all').onclick = () => {
+      const q = $('find-input').value;
+      const r = $('replace-input').value;
+      if (!q) return;
+      const ed = $('editor');
+      const parts = ed.value.split(q);
+      if (parts.length <= 1) { showToast('未找到匹配项'); return; }
+      ed.value = parts.join(r);
+      markDirty();
+      showToast(`已替换 ${parts.length - 1} 处`);
+    };
+
+    // Editor events & shortcuts
+    $('editor').addEventListener('scroll', () => {
+      $('gutter').scrollTop = $('editor').scrollTop;
+    });
+    $('editor').addEventListener('click', updateCursorPos);
+    $('editor').addEventListener('keyup', updateCursorPos);
+    $('editor').addEventListener('input', markDirty);
+
+    window.addEventListener('keydown', (e) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        saveFile(true);
+      } else if (mod && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        synctexForwardJump();
+      } else if (mod && e.key.toLowerCase() === 'f' && document.activeElement === $('editor')) {
+        e.preventDefault();
+        $('find-bar').classList.add('open');
+        $('find-input').focus();
+      } else if (mod && e.key === '/' && document.activeElement === $('editor')) {
+        e.preventDefault();
+        toggleCommentLines();
+      }
+    });
+
+    $('editor').addEventListener('keydown', (e) => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        insertAtCursor('  ');
+      }
+    });
+
+    // PDF controls
+    $('btn-prev-page').onclick = () => jumpToPdfPage(state.currentPage - 1);
+    $('btn-next-page').onclick = () => jumpToPdfPage(state.currentPage + 1);
+    $('btn-zoom-out').onclick = () => { state.zoom = Math.max(50, state.zoom - 15); applyZoom(); };
+    $('btn-zoom-in').onclick = () => { state.zoom = Math.min(220, state.zoom + 15); applyZoom(); };
+    $('btn-zoom-fit').onclick = () => { state.zoom = 100; applyZoom(); };
+    $('btn-open-ext').onclick = async () => {
+      if (!state.pdfFile) return;
+      await fetch('/api/open-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file: state.pdfFile }),
+      });
+    };
+    $('pdf-scroll').addEventListener('scroll', () => {
+      const scrollTop = $('pdf-scroll').scrollTop + 60;
+      let cur = 1;
+      document.querySelectorAll('.pdf-page-card').forEach((c) => {
+        if (c.offsetTop <= scrollTop) cur = Number(c.dataset.page || 1);
+      });
+      if (cur !== state.currentPage && state.pageCount) {
+        state.currentPage = cur;
+        $('page-indicator').textContent = `${cur} / ${state.pageCount}`;
+      }
+    });
+
+    // Log Drawer tabs
+    $('btn-logs').onclick = () => $('log-drawer').classList.toggle('open');
+    $('btn-close-logs').onclick = () => $('log-drawer').classList.remove('open');
+    $('tab-diag').onclick = () => {
+      $('tab-diag').classList.add('active');
+      $('tab-rawlog').classList.remove('active');
+      $('diag-list').classList.remove('hidden');
+      $('log-body').classList.add('hidden');
+    };
+    $('tab-rawlog').onclick = () => {
+      $('tab-rawlog').classList.add('active');
+      $('tab-diag').classList.remove('active');
+      $('log-body').classList.remove('hidden');
+      $('diag-list').classList.add('hidden');
+    };
+
+    $('btn-reload-ext').onclick = () => openFile(state.file);
+    $('btn-dismiss-ext').onclick = () => $('external-banner').classList.remove('show');
+    $('btn-dismiss-doc').onclick = () => $('doctor-banner').classList.remove('show');
+    document.querySelectorAll('.topbar .seg button').forEach((b) => {
+      b.onclick = () => applyLayout(b.dataset.layout);
+    });
+
+    if (window.innerWidth < 720) {
+      $('sidebar').classList.add('hidden');
+      $('splitter-left').classList.add('hidden');
+    }
+
+    // External change watcher (keeps editor & PDF synced with AI agent edits)
+    setInterval(async () => {
+      if (!state.dir || state.compiling) return;
+      try {
+        const qs = new URLSearchParams({ file: state.file || '', mainTex: state.mainTex || '' });
+        const res = await fetch(`/api/stat?${qs.toString()}`);
+        const s = await res.json();
+        if (!s.ok) return;
+        if (state.file && s.fileExists && s.mtimeMs && Math.abs(s.mtimeMs - state.mtimeMs) > 500) {
+          if (!state.dirty) await openFile(state.file);
+          else $('external-banner').classList.add('show');
+        } else if (s.pdfExists && s.pdfMtimeMs && Math.abs(s.pdfMtimeMs - state.pdfMtimeMs) > 500) {
+          state.pdfMtimeMs = s.pdfMtimeMs;
+          await refreshPdf(s.pdfFile, s.pdfMtimeMs);
+        }
+      } catch {}
+    }, 2500);
+
+    // Boot
+    (async () => {
+      try {
+        const docRes = await fetch('/api/doctor');
+        const doc = await docRes.json();
+        if (doc.homeDir) homePrefix = doc.homeDir;
+        if (!doc.ok && doc.missing?.length) {
+          $('doctor-msg').textContent = `环境提示：${doc.missing.join(' ； ')}`;
+          $('doctor-banner').classList.add('show');
+        }
+      } catch {}
+
+      let savedDir = '';
+      try { savedDir = localStorage.getItem(STORAGE_KEY_LAST_DIR) || ''; } catch {}
+      renderRecentDirs(getRecentDirs());
+      const ok = savedDir ? await loadProject(savedDir) : false;
+      if (!ok) await loadProject('');
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 320" width="980" height="320">
+  <rect x="0" y="0" width="980" height="320" rx="14" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+
+  <!-- Left Card: TeX Source -->
+  <rect x="28" y="34" width="370" height="252" rx="10" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+  <text x="48" y="64" font-family="-apple-system,Segoe UI,sans-serif" font-size="14" font-weight="bold" fill="#e6edf3">📄 LaTeX 源码编辑器 (.tex 子文件 / 主文档)</text>
+  <line x1="28" y1="78" x2="398" y2="78" stroke="#30363d"/>
+
+  <g font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12">
+    <text x="46" y="108" fill="#6e7681">41</text>
+    <text x="76" y="108" fill="#8b949e">\subsection{Quantitative Results}</text>
+
+    <text x="46" y="136" fill="#6e7681">42</text>
+    <text x="76" y="136" fill="#c9d1d9">Table~\ref{tab:main} reports paired</text>
+
+    <rect x="34" y="148" width="358" height="28" rx="4" fill="#eab308" fill-opacity="0.28" stroke="#f59e0b"/>
+    <text x="46" y="166" fill="#facc15" font-weight="bold">43</text>
+    <text x="76" y="166" fill="#ffffff" font-weight="bold">bootstrap 95\% confidence intervals.</text>
+
+    <text x="46" y="196" fill="#6e7681">44</text>
+    <text x="76" y="196" fill="#c9d1d9">All metrics are evaluated on identical</text>
+
+    <text x="46" y="224" fill="#6e7681">45</text>
+    <text x="76" y="224" fill="#c9d1d9">splits without post-hoc threshold tuning.</text>
+  </g>
+  <rect x="46" y="246" width="160" height="24" rx="5" fill="#2f81f7" fill-opacity="0.2" stroke="#2f81f7"/>
+  <text x="58" y="262" font-family="-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#58a6ff">快捷键: ⌘ + J 正向定位</text>
+
+  <!-- Center Bidirectional Arrows -->
+  <g>
+    <!-- Forward Arrow -->
+    <rect x="418" y="96" width="144" height="44" rx="22" fill="#1e293b" stroke="#2f81f7" stroke-width="1.5"/>
+    <text x="490" y="115" font-family="-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="bold" fill="#58a6ff" text-anchor="middle">正向跳转 (⌘J)</text>
+    <text x="490" y="131" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" fill="#94a3b8" text-anchor="middle">synctex view →</text>
+
+    <!-- Inverse Arrow -->
+    <rect x="418" y="178" width="144" height="44" rx="22" fill="#1e293b" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="490" y="197" font-family="-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="bold" fill="#4ade80" text-anchor="middle">← 反向跳转 (双击)</text>
+    <text x="490" y="213" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="10" fill="#94a3b8" text-anchor="middle">synctex edit (72pt)</text>
+  </g>
+
+  <!-- Right Card: Rendered PDF -->
+  <rect x="582" y="34" width="370" height="252" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="602" y="64" font-family="-apple-system,Segoe UI,sans-serif" font-size="14" font-weight="bold" fill="#0f172a">📑 高清 PDF 预览 (160 DPI 无框渲染)</text>
+  <line x1="582" y1="78" x2="952" y2="78" stroke="#e2e8f0"/>
+
+  <text x="606" y="108" font-family="Times New Roman,Georgia,serif" font-size="14" font-weight="bold" fill="#0f172a">3.2   Quantitative Results</text>
+  <text x="606" y="136" font-family="Times New Roman,Georgia,serif" font-size="12.5" fill="#334155">Table 1 reports paired bootstrap 95% confidence</text>
+
+  <rect x="600" y="146" width="332" height="28" rx="4" fill="#fde047" fill-opacity="0.48" stroke="#f59e0b" stroke-width="2"/>
+  <text x="606" y="165" font-family="Times New Roman,Georgia,serif" font-size="12.5" fill="#0f172a">intervals across all held-out evaluation splits.</text>
+  <circle cx="842" cy="160" r="10" fill="#2f81f7" fill-opacity="0.28" stroke="#0969da" stroke-width="2"/>
+
+  <text x="606" y="196" font-family="Times New Roman,Georgia,serif" font-size="12.5" fill="#334155">All metrics are evaluated on identical splits without</text>
+  <text x="606" y="218" font-family="Times New Roman,Georgia,serif" font-size="12.5" fill="#334155">any post-hoc threshold tuning on external cohorts.</text>
+
+  <rect x="606" y="244" width="240" height="24" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="618" y="260" font-family="-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#1d4ed8">双击或 ⌘+单击任意段落 → 直达源码</text>
+</svg>

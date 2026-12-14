@@ -1,0 +1,20 @@
+{
+  "name": "latex-studio",
+  "displayName": "LaTeX Studio",
+  "description": "Overleaf-style local LaTeX IDE inside the Antigravity side pane: recursive project tree, figure preview (.png/.pdf/.eps), bidirectional SyncTeX, and live PDF compilation.",
+  "logo": "assets/logo.svg",
+  "author": {
+    "name": "Bingpospn",
+    "url": "https://github.com/Bingpospn"
+  },
+  "homepage": "https://github.com/Bingpospn/LaTeX-Studio",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Bingpospn/LaTeX-Studio.git"
+  },
+  "suggestedPrompts": [
+    "Open LaTeX Studio in the side pane so I can edit and compile my paper",
+    "Compile my main.tex and help me fix any LaTeX warnings or overfull boxes",
+    "Check my LaTeX paper structure and polish the abstract and tables"
+  ]
+}

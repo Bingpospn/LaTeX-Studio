@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 290" width="980" height="290">
+  <rect x="0" y="0" width="980" height="290" rx="14" fill="#0d1117" stroke="#30363d" stroke-width="2"/>
+
+  <!-- Left: Project Tree & Drag-Drop -->
+  <rect x="24" y="26" width="290" height="238" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="42" y="54" font-family="-apple-system,Segoe UI,sans-serif" font-size="13.5" font-weight="bold" fill="#e6edf3">1. 文件夹管理与拖拽上传</text>
+  <line x1="24" y1="68" x2="314" y2="68" stroke="#30363d"/>
+
+  <rect x="38" y="80" width="76" height="24" rx="4" fill="#0d1117" stroke="#30363d"/>
+  <text x="48" y="96" font-family="-apple-system,Segoe UI,sans-serif" font-size="11" fill="#e6edf3">+ 文件夹</text>
+  <rect x="122" y="80" width="68" height="24" rx="4" fill="#0d1117" stroke="#30363d"/>
+  <text x="134" y="96" font-family="-apple-system,Segoe UI,sans-serif" font-size="11" fill="#e6edf3">↑ 上传</text>
+
+  <rect x="38" y="116" width="262" height="132" rx="6" fill="#0d1117" stroke="#2f81f7" stroke-dasharray="5,4" stroke-width="1.5"/>
+  <text x="52" y="140" font-family="-apple-system,Segoe UI,sans-serif" font-size="12" fill="#e6edf3">▾ 📂 figures</text>
+  <rect x="44" y="148" width="250" height="24" rx="4" fill="#2f81f7" fill-opacity="0.22"/>
+  <text x="68" y="164" font-family="-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="bold" fill="#ffffff">🖼 main_pipeline.pdf</text>
+  <text x="68" y="188" font-family="-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#c9d1d9">🖼 qualitative_case.eps</text>
+  <text x="68" y="212" font-family="-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#c9d1d9">🖼 ablation_curve.png</text>
+  <text x="52" y="238" font-family="-apple-system,Segoe UI,sans-serif" font-size="10.5" fill="#58a6ff">支持拖拽 .png / .jpg / .svg / .pdf / .eps</text>
+
+  <!-- Right: Vector Figure Preview & One-Click LaTeX Snippet -->
+  <rect x="336" y="26" width="620" height="238" rx="10" fill="#161b22" stroke="#30363d"/>
+  <text x="356" y="54" font-family="-apple-system,Segoe UI,sans-serif" font-size="13.5" font-weight="bold" fill="#e6edf3">2. 矢量图 (.pdf / .eps) 在线预览与一键复制引用代码</text>
+  <line x1="336" y1="68" x2="956" y2="68" stroke="#30363d"/>
+
+  <rect x="360" y="84" width="572" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+  <rect x="390" y="108" width="110" height="58" rx="6" fill="#dbeafe" stroke="#3b82f6"/>
+  <text x="445" y="141" font-family="-apple-system,Segoe UI,sans-serif" font-size="12" font-weight="bold" fill="#1d4ed8" text-anchor="middle">Encoder</text>
+  <path d="M506 137h52" stroke="#475569" stroke-width="2"/>
+  <rect x="564" y="108" width="130" height="58" rx="6" fill="#dcfce7" stroke="#16a34a"/>
+  <text x="629" y="141" font-family="-apple-system,Segoe UI,sans-serif" font-size="12" font-weight="bold" fill="#15803d" text-anchor="middle">Cross-Attention</text>
+  <path d="M700 137h52" stroke="#475569" stroke-width="2"/>
+  <rect x="758" y="108" width="136" height="58" rx="6" fill="#fef3c7" stroke="#d97706"/>
+  <text x="826" y="141" font-family="-apple-system,Segoe UI,sans-serif" font-size="12" font-weight="bold" fill="#b45309" text-anchor="middle">Prediction Head</text>
+
+  <text x="646" y="210" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="11.5" fill="#8b949e" text-anchor="middle">figures/main_pipeline.pdf  ·  1650×620 px  ·  142.8 KB</text>
+
+  <rect x="448" y="224" width="184" height="28" rx="6" fill="#2f81f7"/>
+  <text x="540" y="242" font-family="-apple-system,Segoe UI,sans-serif" font-size="11.5" font-weight="bold" fill="#ffffff" text-anchor="middle">复制 \includegraphics</text>
+
+  <rect x="646" y="224" width="214" height="28" rx="6" fill="#0d1117" stroke="#30363d"/>
+  <text x="753" y="242" font-family="-apple-system,Segoe UI,sans-serif" font-size="11.5" fill="#e6edf3" text-anchor="middle">复制完整 \begin{figure} 模板</text>
+</svg>
