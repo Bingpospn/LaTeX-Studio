@@ -387,6 +387,31 @@
     .modal input:focus { border-color: var(--blue); background: var(--bg); }
     .modal-btns { display: flex; justify-content: flex-end; gap: 8px; }
 
+    /* Visual Local Folder Browser Modal */
+    .browser-modal { width: min(500px, 94vw); max-height: 82vh; }
+    .browser-shortcuts { display: flex; gap: 5px; flex-wrap: wrap; }
+    .browser-shortcuts button { padding: 2px 8px; font-size: 11px; }
+    .browser-cur {
+      display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+      background: var(--bg-sub); border: 1px solid var(--border); border-radius: 6px;
+      font-family: var(--mono); font-size: 11.5px; word-break: break-all;
+    }
+    .browser-list {
+      max-height: 300px; min-height: 160px; overflow: auto;
+      border: 1px solid var(--border); border-radius: 6px; background: var(--bg-tree);
+    }
+    .browser-item {
+      display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+      border-bottom: 1px solid var(--border); cursor: pointer; font-size: 12px;
+    }
+    .browser-item:last-child { border-bottom: none; }
+    .browser-item:hover { background: var(--hover); }
+    .browser-item .b-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .browser-item .b-tex {
+      font-size: 10px; padding: 1px 6px; border-radius: 999px;
+      background: rgba(19, 138, 54, 0.16); color: var(--ok); font-weight: 600;
+    }
+
     /* Toast */
     .toast {
       position: fixed; bottom: 14px; right: 14px; z-index: 120;
@@ -429,8 +454,9 @@
 
     <!-- Project Path Switcher -->
     <div class="dir-bar">
-      <input id="dir-input" type="text" spellcheck="false" placeholder="输入项目根目录路径（支持 ~/...）…" />
-      <button id="btn-switch-dir">切换项目</button>
+      <button id="btn-browse-dir" class="blue" title="浏览并选择本地已有的 LaTeX 项目文件夹">📂 选择本地项目</button>
+      <input id="dir-input" type="text" spellcheck="false" placeholder="输入项目根目录路径（支持 ~/...）或点击左侧「选择本地项目」…" />
+      <button id="btn-switch-dir">打开</button>
       <select id="recent-dirs" class="hidden" title="最近打开的项目"></select>
       <button id="btn-clean-aux" title="清理 .aux / .log / .out 等编译临时文件（保留 PDF 与 SyncTeX）">清理缓存</button>
     </div>
@@ -576,6 +602,22 @@
     </div>
   </div>
 
+  <!-- Visual Local Folder Browser Modal -->
+  <div id="browser-backdrop" class="modal-backdrop">
+    <div class="modal browser-modal">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span class="modal-title">选择本地 LaTeX 项目文件夹</span>
+        <button id="browser-close">✕</button>
+      </div>
+      <div id="browser-shortcuts" class="browser-shortcuts"></div>
+      <div class="browser-cur">
+        <span id="browser-cur-path" style="flex:1;"></span>
+        <button id="browser-open-cur" class="primary">打开当前目录</button>
+      </div>
+      <div id="browser-list" class="browser-list"></div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -607,6 +649,7 @@
       layout: 'split',
       diagnostics: [],
       syncHighlightLine: 0,
+      switchSeq: 0,
       autoTimer: null,
     };
     let homePrefix = '';
@@ -961,6 +1004,11 @@
       const res = await fetch(`/api/tree?${qs.toString()}`);
       const data = await res.json();
       if (data.homeDir && !homePrefix) homePrefix = data.homeDir;
+      if (typeof data.switchSeq === 'number') state.switchSeq = data.switchSeq;
+      if (Array.isArray(data.recentDirs) && data.recentDirs.length) {
+        const merged = [...new Set([...data.recentDirs, ...getRecentDirs()])].slice(0, 10);
+        renderRecentDirs(merged);
+      }
 
       if (!data.ok) {
         setStatus(data.error || '目录加载失败', 'err');
@@ -970,12 +1018,11 @@
 
       if (data.needsSetup) {
         state.dir = '';
-        $('tree-wrap').innerHTML = '<div style="padding:12px 10px;color:var(--muted);font-size:11.5px;line-height:1.5;">欢迎使用 <b>LaTeX Studio</b>！<br/>请在上方输入任意本地 LaTeX 文件夹路径（如 <code>~/Desktop/my-paper</code>）并点击「切换项目」。</div>';
+        $('tree-wrap').innerHTML = '<div style="padding:12px 10px;color:var(--muted);font-size:11.5px;line-height:1.6;">欢迎使用 <b>LaTeX Studio</b>！<br/>点击左上方 <b>「📂 选择本地项目」</b> 即可浏览并打开任意已有的 LaTeX 文件夹。</div>';
         $('active-file-crumb').textContent = '未选择项目';
         $('main-tex-badge').textContent = '';
-        $('editor').placeholder = '在上方地址栏粘贴本地 LaTeX 项目目录路径后即可开始编辑与实时编译…';
+        $('editor').placeholder = '点击左上方「📂 选择本地项目」选择本地已有的 LaTeX 文件夹，或在地址栏输入路径…';
         setStatus('请选择项目目录');
-        $('dir-input').focus();
         return true;
       }
 
@@ -1628,6 +1675,82 @@
       showToast(`编译引擎已切换为 ${state.compiler}`);
     };
 
+    /* Visual Local Folder Browser */
+    async function openFolderBrowser(startDir = '') {
+      $('browser-backdrop').classList.add('open');
+      await browseToDir(startDir || state.dir || '');
+    }
+
+    async function browseToDir(targetDir = '') {
+      const listEl = $('browser-list');
+      listEl.innerHTML = '<div style="padding:14px;color:var(--muted);">读取目录中…</div>';
+      const qs = targetDir ? `?dir=${encodeURIComponent(targetDir)}` : '';
+      try {
+        const res = await fetch(`/api/browse${qs}`);
+        const d = await res.json();
+        if (!d.ok) {
+          listEl.innerHTML = '<div style="padding:14px;color:var(--err);">无法读取该目录</div>';
+          return;
+        }
+        $('browser-cur-path').textContent = d.currentDir;
+        $('browser-open-cur').onclick = async () => {
+          $('browser-backdrop').classList.remove('open');
+          await loadProject(d.currentDir);
+        };
+
+        const scEl = $('browser-shortcuts');
+        scEl.innerHTML = '';
+        if (d.parentDir) {
+          const upBtn = document.createElement('button');
+          upBtn.textContent = '⬆ 上一级';
+          upBtn.onclick = () => browseToDir(d.parentDir);
+          scEl.appendChild(upBtn);
+        }
+        for (const sc of (d.shortcuts || [])) {
+          const b = document.createElement('button');
+          b.textContent = sc.label;
+          b.onclick = () => browseToDir(sc.path);
+          scEl.appendChild(b);
+        }
+
+        listEl.innerHTML = '';
+        if (!d.folders?.length) {
+          listEl.innerHTML = '<div style="padding:14px;color:var(--muted);">当前目录下没有子文件夹（可直接点击右上角「打开当前目录」）。</div>';
+          return;
+        }
+        for (const f of d.folders) {
+          const row = document.createElement('div');
+          row.className = 'browser-item';
+          row.innerHTML = `<span>📁</span><span class="b-name" title="${f.path}">${f.name}</span>`;
+          if (f.hasTex) {
+            const tag = document.createElement('span');
+            tag.className = 'b-tex';
+            tag.textContent = '含 .tex';
+            row.appendChild(tag);
+
+            const pickBtn = document.createElement('button');
+            pickBtn.className = 'primary';
+            pickBtn.style.padding = '2px 7px';
+            pickBtn.style.fontSize = '11px';
+            pickBtn.textContent = '直接打开';
+            pickBtn.onclick = async (e) => {
+              e.stopPropagation();
+              $('browser-backdrop').classList.remove('open');
+              await loadProject(f.path);
+            };
+            row.appendChild(pickBtn);
+          }
+          row.onclick = () => browseToDir(f.path);
+          listEl.appendChild(row);
+        }
+      } catch (e) {
+        listEl.innerHTML = `<div style="padding:14px;color:var(--err);">请先在插件管理页关闭再重开一次 LaTeX Studio 以加载最新浏览接口。</div>`;
+      }
+    }
+
+    $('btn-browse-dir').onclick = () => openFolderBrowser(state.dir);
+    $('browser-close').onclick = () => $('browser-backdrop').classList.remove('open');
+
     $('btn-switch-dir').onclick = async () => {
       const p = normalizeInputPath($('dir-input').value);
       if (!p) return;
@@ -1829,14 +1952,25 @@
       $('splitter-left').classList.add('hidden');
     }
 
-    // External change watcher (keeps editor & PDF synced with AI agent edits)
+    // External change watcher (keeps editor & PDF synced with AI agent edits & project switches)
     setInterval(async () => {
-      if (!state.dir || state.compiling) return;
+      if (state.compiling) return;
       try {
         const qs = new URLSearchParams({ file: state.file || '', mainTex: state.mainTex || '' });
         const res = await fetch(`/api/stat?${qs.toString()}`);
         const s = await res.json();
         if (!s.ok) return;
+        if (s.serverLastDir && typeof s.switchSeq === 'number' && s.switchSeq > state.switchSeq) {
+          state.switchSeq = s.switchSeq;
+          if (s.serverLastDir !== state.dir && !state.dirty) {
+            await loadProject(s.serverLastDir);
+            return;
+          }
+        } else if (!state.dir && s.serverLastDir) {
+          await loadProject(s.serverLastDir);
+          return;
+        }
+        if (!state.dir) return;
         if (state.file && s.fileExists && s.mtimeMs && Math.abs(s.mtimeMs - state.mtimeMs) > 500) {
           if (!state.dirty) await openFile(state.file);
           else $('external-banner').classList.add('show');
@@ -1862,8 +1996,10 @@
       let savedDir = '';
       try { savedDir = localStorage.getItem(STORAGE_KEY_LAST_DIR) || ''; } catch {}
       renderRecentDirs(getRecentDirs());
-      const ok = savedDir ? await loadProject(savedDir) : false;
-      if (!ok) await loadProject('');
+      // Let server preference (which persists across webview resets & agent commands) win on boot, falling back to localStorage
+      const ok = await loadProject('');
+      if (!ok && savedDir) await loadProject(savedDir);
+      else if (!state.dir && savedDir) await loadProject(savedDir);
     })();
   </script>
 </body>

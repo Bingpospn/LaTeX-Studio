@@ -41,9 +41,11 @@ function buildAugmentedPath() {
 }
 
 const TEX_PATH = buildAugmentedPath();
-const DATA_DIR = process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || join(tmpdir(), 'latex_studio_data');
+const DATA_DIR = existsSync(join(HOME, '.gemini/config'))
+  ? join(HOME, '.gemini/config')
+  : (process.env.ANTIGRAVITY_EXECUTABLE_DATA_DIR || join(tmpdir(), 'latex_studio_data'));
 const CACHE_ROOT = join(tmpdir(), 'latex_studio_pdf_cache');
-const PREFS_FILE = join(DATA_DIR, 'project_prefs.json');
+const PREFS_FILE = join(DATA_DIR, 'latex-studio-prefs.json');
 const RENDER_DPI = 160;
 
 function resolveBin(name) {
@@ -138,8 +140,17 @@ function setProjectPref(dir, patch) {
 
 function rememberLastDir(dir) {
   const prefs = loadPrefs();
-  prefs.lastDir = resolve(dir);
+  const abs = resolve(dir);
+  prefs.lastDir = abs;
+  const prev = Array.isArray(prefs.recentDirs) ? prefs.recentDirs : [];
+  prefs.recentDirs = [abs, ...prev.filter((d) => d !== abs && typeof d === 'string')].slice(0, 10);
   savePrefs(prefs);
+}
+
+function getRecentDirsFromPrefs() {
+  const prefs = loadPrefs();
+  const arr = Array.isArray(prefs.recentDirs) ? prefs.recentDirs : [];
+  return arr.filter((d) => typeof d === 'string' && isSafePath(d) && existsSync(d));
 }
 
 function getDefaultDir() {
@@ -625,6 +636,8 @@ app.api('/api/tree', (data) => {
       ok: true,
       needsSetup: true,
       homeDir: HOME,
+      recentDirs: getRecentDirsFromPrefs(),
+      switchSeq: Number(loadPrefs().switchSeq || 0),
       dir: '',
       tree: [],
       flatFiles: [],
@@ -657,6 +670,8 @@ app.api('/api/tree', (data) => {
     ok: true,
     needsSetup: false,
     homeDir: HOME,
+    recentDirs: getRecentDirsFromPrefs(),
+    switchSeq: Number(loadPrefs().switchSeq || 0),
     dir,
     tree,
     flatFiles,
@@ -666,6 +681,58 @@ app.api('/api/tree', (data) => {
     pdfExists,
     pdfMtimeMs,
     hasSynctex,
+  };
+}, 'GET');
+
+app.api('/api/browse', (data) => {
+  let raw = (data && typeof data.dir === 'string' && data.dir.trim()) ? data.dir.trim() : '';
+  if (raw.startsWith('~/')) raw = join(HOME, raw.slice(2));
+  else if (raw === '~') raw = HOME;
+
+  const fallback = existsSync(join(HOME, 'Desktop')) ? join(HOME, 'Desktop') : HOME;
+  let currentDir = raw ? resolve(raw) : (getDefaultDir() || fallback);
+  if (!isSafePath(currentDir) || !existsSync(currentDir) || !statSync(currentDir).isDirectory()) {
+    currentDir = fallback;
+  }
+
+  const parentCandidate = dirname(currentDir);
+  const parentDir = (parentCandidate !== currentDir && isSafePath(parentCandidate)) ? parentCandidate : '';
+
+  const shortcuts = [{ label: '主目录 (~)', path: HOME }];
+  for (const [name, label] of [['Desktop', '桌面'], ['Documents', '文稿'], ['Downloads', '下载']]) {
+    const p = join(HOME, name);
+    if (existsSync(p)) shortcuts.push({ label, path: p });
+  }
+
+  let currentHasTex = false;
+  const folders = [];
+  try {
+    const entries = readdirSync(currentDir, { withFileTypes: true });
+    for (const e of entries) {
+      if (e.name.startsWith('.')) continue;
+      if (e.isFile() && e.name.toLowerCase().endsWith('.tex')) {
+        currentHasTex = true;
+      } else if (e.isDirectory() && !IGNORED_DIRS.has(e.name)) {
+        const full = join(currentDir, e.name);
+        let hasTex = false;
+        try {
+          hasTex = readdirSync(full).some((fn) => fn.toLowerCase().endsWith('.tex'));
+        } catch {}
+        folders.push({ name: e.name, path: full, hasTex });
+      }
+    }
+  } catch {}
+
+  folders.sort((a, b) => (Number(b.hasTex) - Number(a.hasTex)) || a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+  return {
+    ok: true,
+    currentDir,
+    currentHasTex,
+    parentDir,
+    shortcuts,
+    recentDirs: getRecentDirsFromPrefs(),
+    folders,
   };
 }, 'GET');
 
@@ -764,7 +831,17 @@ app.api('/api/stat', (data) => {
   const pdfFile = mainTex && isSafePath(mainTex) ? pdfPathFor(mainTex) : '';
   const pdfExists = Boolean(pdfFile && existsSync(pdfFile));
   const pdfMtimeMs = pdfExists ? statSync(pdfFile).mtimeMs : 0;
-  return { ok: true, fileExists, mtimeMs, pdfFile, pdfExists, pdfMtimeMs };
+  const prefs = loadPrefs();
+  return {
+    ok: true,
+    fileExists,
+    mtimeMs,
+    pdfFile,
+    pdfExists,
+    pdfMtimeMs,
+    serverLastDir: prefs.lastDir || '',
+    switchSeq: Number(prefs.switchSeq || 0),
+  };
 }, 'GET');
 
 app.api('/api/save', async (data) => {
