@@ -671,7 +671,12 @@
     function relToRoot(absPath) {
       if (!absPath || !state.dir) return absPath || '';
       if (absPath === state.dir) return '';
-      return absPath.startsWith(state.dir + '/') ? absPath.slice(state.dir.length + 1) : absPath;
+      const normAbs = absPath.replace(/\\/g, '/');
+      const normDir = state.dir.replace(/\\/g, '/').replace(/\/+$/, '');
+      if (normAbs.toLowerCase().startsWith((normDir + '/').toLowerCase())) {
+        return normAbs.slice(normDir.length + 1);
+      }
+      return absPath;
     }
 
     /* Electron-safe Prompt & Confirm Modal */
@@ -745,7 +750,7 @@
       for (const d of list) {
         const opt = document.createElement('option');
         opt.value = d;
-        const parts = d.split('/').filter(Boolean);
+        const parts = d.split(/[\\/]/).filter(Boolean);
         opt.textContent = parts.length >= 2 ? `${parts[parts.length - 2]}/${parts[parts.length - 1]}` : d;
         opt.title = d;
         sel.appendChild(opt);
@@ -753,8 +758,9 @@
     }
 
     function normalizeInputPath(raw) {
-      let p = (raw || '').trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
-      if (p.startsWith('~/') && homePrefix) p = homePrefix + p.slice(1);
+      let p = (raw || '').trim().replace(/^["']|["']$/g, '');
+      if (!/^[A-Za-z]:\\?$/.test(p)) p = p.replace(/[\\/]+$/, '');
+      if ((p.startsWith('~/') || p.startsWith('~\\')) && homePrefix) p = homePrefix + p.slice(1);
       else if (p === '~' && homePrefix) p = homePrefix;
       return p;
     }
@@ -901,7 +907,8 @@
       // Root row (click to select root folder for new file / upload)
       const rootRow = document.createElement('div');
       rootRow.className = 'tree-row' + (state.selectedDir === '' ? ' selected-dir' : '');
-      rootRow.innerHTML = `<span>🏠</span><span class="tree-name" style="font-weight:600;">${state.dir.split('/').pop() || '/'}</span>`;
+      const rootLabel = state.dir.split(/[\\/]/).filter(Boolean).pop() || state.dir || '/';
+      rootRow.innerHTML = `<span>🏠</span><span class="tree-name" style="font-weight:600;">${rootLabel}</span>`;
       rootRow.onclick = () => { state.selectedDir = ''; updateTargetDirLabel(); renderTree(); };
       wrap.appendChild(rootRow);
 
@@ -1755,7 +1762,7 @@
       const p = normalizeInputPath($('dir-input').value);
       if (!p) return;
       if (/\.(tex|bib|cls|sty|txt)$/i.test(p)) {
-        const idx = p.lastIndexOf('/');
+        const idx = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
         await loadProject(idx > 0 ? p.slice(0, idx) : p, p);
       } else {
         await loadProject(p);

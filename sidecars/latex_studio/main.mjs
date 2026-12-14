@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { createServer } from 'node:http';
 import {
   accessSync,
   constants as fsConstants,
@@ -16,23 +17,151 @@ import {
 import { homedir, platform, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SidecarApp, Response } from 'sidecar_sdk';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const HOME = homedir();
-const IS_MAC = platform() === 'darwin';
+const PLAT = platform();
+const IS_MAC = PLAT === 'darwin';
+const IS_WIN = PLAT === 'win32';
 
-const EXTRA_BIN_DIRS = [
-  '/Library/TeX/texbin',
-  join(HOME, 'Library/TinyTeX/bin/universal-darwin'),
-  join(HOME, '.TinyTeX/bin/x86_64-linux'),
-  join(HOME, '.TinyTeX/bin/aarch64-linux'),
-  '/opt/homebrew/bin',
-  '/usr/local/bin',
-  '/usr/texbin',
-  '/usr/bin',
-  '/bin',
-];
+// Dual-mode runtime: native Antigravity `sidecar_sdk` when hosted in Antigravity,
+// or zero-dependency `node:http` standalone server when run alongside Codex CLI / terminal.
+let SidecarApp;
+let Response;
+if (process.env.ANTIGRAVITY_SIDECAR_WEB_PORT) {
+  try {
+    const sdk = await import('sidecar_sdk');
+    SidecarApp = sdk.SidecarApp;
+    Response = sdk.Response;
+  } catch {}
+}
+if (!SidecarApp) {
+  class StandaloneResponse {
+    constructor(body, opts = {}) {
+      this.body = body;
+      this.status = opts.status || 200;
+      this.contentType = opts.contentType || 'text/plain; charset=utf-8';
+      this.headers = opts.headers || {};
+    }
+  }
+  class StandaloneApp {
+    constructor() {
+      this.pages = new Map();
+      this.apis = new Map();
+      this.config = {};
+    }
+    page(route, handler) { this.pages.set(route, handler); }
+    api(route, handler, method = 'GET') { this.apis.set(`${method.toUpperCase()} ${route}`, handler); }
+    run() {
+      const argv = process.argv.slice(2);
+      const portIdx = argv.indexOf('--port');
+      const dirIdx = argv.indexOf('--dir');
+      if (dirIdx !== -1 && argv[dirIdx + 1]) process.env.LATEX_DEFAULT_DIR = resolve(argv[dirIdx + 1]);
+      const port = Number((portIdx !== -1 && argv[portIdx + 1]) || process.env.PORT || 18765);
+      const noOpen = argv.includes('--no-open');
+
+      const srv = createServer(async (req, res) => {
+        try {
+          const u = new URL(req.url || '/', `http://127.0.0.1:${port}`);
+          if (req.method === 'GET' && u.pathname === '/preload.js') {
+            res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
+            res.end('/* standalone mode */');
+            return;
+          }
+          if (req.method === 'GET' && this.pages.has(u.pathname)) {
+            const html = await this.pages.get(u.pathname)();
+            res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(html);
+            return;
+          }
+          const key = `${(req.method || 'GET').toUpperCase()} ${u.pathname}`;
+          const handler = this.apis.get(key);
+          if (!handler) {
+            res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+            res.end(JSON.stringify({ ok: false, error: 'Not found' }));
+            return;
+          }
+          let data = Object.fromEntries(u.searchParams.entries());
+          if (req.method === 'POST') {
+            const chunks = [];
+            for await (const c of req) chunks.push(c);
+            const raw = Buffer.concat(chunks).toString('utf-8');
+            if (raw) data = { ...data, ...JSON.parse(raw) };
+          }
+          const out = await handler(data);
+          if (out instanceof StandaloneResponse) {
+            res.writeHead(out.status, { 'Content-Type': out.contentType, ...out.headers });
+            res.end(out.body);
+          } else {
+            res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify(out ?? {}));
+          }
+        } catch (err) {
+          res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });
+          res.end(JSON.stringify({ ok: false, error: String(err) }));
+        }
+      });
+
+      srv.listen(port, '127.0.0.1', () => {
+        const url = `http://127.0.0.1:${port}`;
+        console.log(`LaTeX Studio (Standalone Web Mode) running at ${url}`);
+        if (!noOpen) {
+          const opener = IS_WIN ? 'explorer.exe' : IS_MAC ? '/usr/bin/open' : 'xdg-open';
+          execFile(opener, [url], () => {});
+        }
+      });
+    }
+  }
+  SidecarApp = StandaloneApp;
+  Response = StandaloneResponse;
+}
+
+function discoverWindowsBinDirs() {
+  if (!IS_WIN) return [];
+  const dirs = [];
+  const localApp = process.env.LOCALAPPDATA || '';
+  const appData = process.env.APPDATA || '';
+  for (const yr of ['2027', '2026', '2025', '2024', '2023']) {
+    dirs.push(`C:\\texlive\\${yr}\\bin\\windows`);
+  }
+  if (localApp) {
+    dirs.push(join(localApp, 'Programs', 'MiKTeX', 'miktex', 'bin', 'x64'));
+    dirs.push(join(localApp, 'Microsoft', 'WinGet', 'Links'));
+  }
+  if (appData) {
+    dirs.push(join(appData, 'TinyTeX', 'bin', 'windows'));
+  }
+  dirs.push(
+    join(HOME, 'scoop', 'shims'),
+    'C:\\ProgramData\\chocolatey\\bin',
+    'C:\\Program Files\\MiKTeX\\miktex\\bin\\x64',
+    'C:\\Program Files\\poppler\\Library\\bin',
+    'C:\\Program Files\\poppler\\bin',
+  );
+  try {
+    const gsRoot = 'C:\\Program Files\\gs';
+    if (existsSync(gsRoot)) {
+      for (const d of readdirSync(gsRoot)) {
+        dirs.push(join(gsRoot, d, 'bin'));
+      }
+    }
+  } catch {}
+  return dirs.filter((d) => { try { return existsSync(d); } catch { return false; } });
+}
+
+const EXTRA_BIN_DIRS = IS_WIN
+  ? discoverWindowsBinDirs()
+  : [
+      '/Library/TeX/texbin',
+      join(HOME, 'Library/TinyTeX/bin/universal-darwin'),
+      join(HOME, '.TinyTeX/bin/x86_64-linux'),
+      join(HOME, '.TinyTeX/bin/aarch64-linux'),
+      '/opt/homebrew/bin',
+      '/usr/local/bin',
+      '/usr/texbin',
+      '/usr/bin',
+      '/bin',
+    ];
 
 function buildAugmentedPath() {
   const existing = (process.env.PATH || '').split(delimiter).filter(Boolean);
@@ -49,15 +178,25 @@ const PREFS_FILE = join(DATA_DIR, 'latex-studio-prefs.json');
 const RENDER_DPI = 160;
 
 function resolveBin(name) {
+  const exts = IS_WIN ? ['.exe', '.cmd', '.bat', ''] : [''];
   for (const dir of TEX_PATH.split(delimiter)) {
     if (!dir) continue;
-    const candidate = join(dir, name);
-    try {
-      accessSync(candidate, fsConstants.X_OK);
-      if (statSync(candidate).isFile()) return candidate;
-    } catch {}
+    for (const ext of exts) {
+      const candidate = join(dir, name + ext);
+      try {
+        accessSync(candidate, IS_WIN ? fsConstants.F_OK : fsConstants.X_OK);
+        if (statSync(candidate).isFile()) return candidate;
+      } catch {}
+    }
   }
   return '';
+}
+
+function resolveGsBin() {
+  if (IS_WIN) {
+    return resolveBin('gswin64c') || resolveBin('gswin32c') || resolveBin('gs');
+  }
+  return resolveBin('gs');
 }
 
 const TEXT_EXTS = new Set([
@@ -76,6 +215,12 @@ function isSafePath(target) {
   if (!target || typeof target !== 'string') return false;
   try {
     const abs = resolve(target);
+    if (IS_WIN) {
+      if (!/^[A-Za-z]:\\/.test(abs)) return false;
+      const lower = abs.toLowerCase();
+      const blocked = ['c:\\windows', 'c:\\program files', 'c:\\program files (x86)'];
+      return !blocked.some((b) => lower === b || lower.startsWith(b + '\\'));
+    }
     return abs.startsWith(HOME + sep) || abs === HOME;
   } catch {
     return false;
@@ -86,6 +231,11 @@ function isInsideDir(child, parentDir) {
   if (!isSafePath(child) || !isSafePath(parentDir)) return false;
   const absChild = resolve(child);
   const absParent = resolve(parentDir);
+  if (IS_WIN) {
+    const cLow = absChild.toLowerCase();
+    const pLow = absParent.toLowerCase().replace(/\\+$/, '');
+    return cLow.startsWith(pLow + '\\');
+  }
   return absChild.startsWith(absParent + sep);
 }
 
@@ -295,7 +445,9 @@ function renderPdfPages(pdfFile) {
         ok: false,
         error: IS_MAC
           ? '未检测到 pdftoppm，请在终端运行: brew install poppler'
-          : '未检测到 pdftoppm，请运行: sudo apt install poppler-utils',
+          : IS_WIN
+            ? '未检测到 pdftoppm，请在 PowerShell 运行: winget install oschwartz10612.Poppler'
+            : '未检测到 pdftoppm，请运行: sudo apt install poppler-utils',
         pageCount: 0,
         pages: [],
         dpi: RENDER_DPI,
@@ -378,7 +530,7 @@ function renderVectorAssetPreview(filePath) {
         resolvePromise(!err && existsSync(outPng) ? outPng : null);
       });
     } else if (ext === '.eps') {
-      const gsBin = resolveBin('gs');
+      const gsBin = resolveGsBin();
       if (!gsBin) { resolvePromise(null); return; }
       execFile(
         gsBin,
@@ -401,7 +553,7 @@ function parseCompileDiagnostics(combined, baseDir) {
 
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
-    const mErr = l.match(/^([^\s:]+\.(?:tex|bib|cls|sty)):(\d+):\s*(.+)$/i);
+    const mErr = l.match(/^((?:[A-Za-z]:)?[^\s:]+\.(?:tex|bib|cls|sty)):(\d+):\s*(.+)$/i);
     if (mErr) {
       const absFile = resolve(baseDir, mErr[1]);
       const lineNum = Number(mErr[2]);
@@ -409,7 +561,7 @@ function parseCompileDiagnostics(combined, baseDir) {
       const sig = `E:${absFile}:${lineNum}:${msg}`;
       if (!seen.has(sig)) {
         seen.add(sig);
-        diagnostics.push({ level: 'error', file: absFile, relFile: mErr[1].replace(/^\.\//, ''), line: lineNum, message: msg });
+        diagnostics.push({ level: 'error', file: absFile, relFile: mErr[1].replace(/^[.\\/]+/, ''), line: lineNum, message: msg });
       }
       continue;
     }
@@ -437,7 +589,9 @@ function runCompile(mainTexFile, compiler = 'pdflatex') {
     if (!latexmkBin) {
       const hint = IS_MAC
         ? '未检测到 latexmk (TeX Live)，请安装 MacTeX: brew install --cask mactex-no-gui'
-        : '未检测到 latexmk，请运行: sudo apt install texlive-latex-extra latexmk';
+        : IS_WIN
+          ? '未检测到 latexmk，请安装 TeX Live，或运行: winget install MiKTeX.MiKTeX StrawberryPerl.StrawberryPerl'
+          : '未检测到 latexmk，请运行: sudo apt install texlive-latex-extra latexmk';
       resolvePromise({
         ok: false,
         exitCode: 127,
@@ -604,22 +758,26 @@ app.api('/api/doctor', () => {
     xelatex: Boolean(resolveBin('xelatex')),
     synctex: Boolean(resolveBin('synctex')),
     pdftoppm: Boolean(resolveBin('pdftoppm')),
-    gs: Boolean(resolveBin('gs')),
+    gs: Boolean(resolveGsBin()),
   };
   const missing = [];
   if (!tools.latexmk) {
     missing.push(IS_MAC
       ? '缺少 TeX Live / latexmk（安装: brew install --cask mactex-no-gui）'
-      : '缺少 latexmk（安装: sudo apt install texlive-latex-extra latexmk）');
+      : IS_WIN
+        ? '缺少 latexmk（安装 TeX Live，或: winget install MiKTeX.MiKTeX StrawberryPerl.StrawberryPerl）'
+        : '缺少 latexmk（安装: sudo apt install texlive-latex-extra latexmk）');
   }
   if (!tools.pdftoppm) {
     missing.push(IS_MAC
       ? '缺少 Poppler / pdftoppm（安装: brew install poppler）'
-      : '缺少 pdftoppm（安装: sudo apt install poppler-utils）');
+      : IS_WIN
+        ? '缺少 pdftoppm（安装: winget install oschwartz10612.Poppler）'
+        : '缺少 pdftoppm（安装: sudo apt install poppler-utils）');
   }
   return {
     ok: missing.length === 0,
-    platform: platform(),
+    platform: PLAT,
     homeDir: HOME,
     tools,
     missing,
@@ -702,6 +860,12 @@ app.api('/api/browse', (data) => {
   for (const [name, label] of [['Desktop', '桌面'], ['Documents', '文稿'], ['Downloads', '下载']]) {
     const p = join(HOME, name);
     if (existsSync(p)) shortcuts.push({ label, path: p });
+  }
+  if (IS_WIN) {
+    for (const drv of ['C', 'D', 'E', 'F', 'G']) {
+      const root = `${drv}:\\`;
+      if (existsSync(root)) shortcuts.push({ label: `${drv}: 盘`, path: root });
+    }
   }
 
   let currentHasTex = false;
@@ -1007,7 +1171,7 @@ app.api('/api/open-pdf', (data) => {
   if (!isSafePath(file) || !existsSync(file)) return { ok: false };
   const real = realpathSync(file);
   if (!real.toLowerCase().endsWith('.pdf')) return { ok: false };
-  const opener = IS_MAC ? '/usr/bin/open' : (resolveBin('xdg-open') || 'xdg-open');
+  const opener = IS_WIN ? 'explorer.exe' : IS_MAC ? '/usr/bin/open' : (resolveBin('xdg-open') || 'xdg-open');
   execFile(opener, [real], () => {});
   return { ok: true };
 }, 'POST');

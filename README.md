@@ -48,49 +48,78 @@
 ### 3. 为学术写作打磨的实用细节
 - **无框高清渲染，编译不跳页**：后端采用 `pdftoppm` 160 DPI 按修改时间戳增量渲染页面卡片，彻底避开 Electron 嵌套 `<iframe>` 的 PDF 插件限制，每次重新编译后**严格保持当前阅读滚动位置**。
 - **与 AI Agent 无缝协同**：内置 2.5 秒轻量级磁盘状态监听。当你在左侧聊天框让 Agent 修改某节 `.tex` 或重跑编译时，右侧面板自动无感同步最新代码与 PDF；若你手头有未保存修改，则弹出安全提示条防止误覆盖。
-- **多项目秒切**：顶部自带跨项目路径栏（支持 `~/...`）与**最近项目下拉历史**，在多篇论文模板之间一键切换。
+- **可视化本地目录选择器**：内置 **`📂 选择本地项目`** 文件夹浏览器（支持 macOS / Linux 常用目录与 Windows `C:\`、`D:\` 等多盘符跳转，并自动识别高亮 **`含 .tex`** 的项目文件夹，一键直接打开），同时保留跨会话持久化的**最近项目下拉历史**。
+- **双模运行（Antigravity 内嵌 + 独立网页模式）**：在 Antigravity 内自动以原生右侧辅助栏运行；脱离 Antigravity 时可直接通过 `node` 启动独立本地网页服务，方便与 **Codex CLI / Claude Code** 等终端 Agent 分屏联动。
 - **多引擎与问题直达**：支持切换 `pdfLaTeX` / `XeLaTeX` / `LuaLaTeX`，支持勾选 **自动编译**（停笔 1.8 秒自动触发）；编译报错不仅在行号栏标红，点击底部 **问题定位** 面板中的任意错误可直接跳到报错文件与行号。
 - **超低资源占用**：零第三方 `node_modules`，空闲内存仅 ~45 MB，空闲 CPU 接近 0%。
 
 ---
 
-## 环境依赖 (Prerequisites)
+## 环境依赖 (Prerequisites — macOS / Windows / Linux)
 
-插件调用本机原生 TeX 工具链完成编译与 SyncTeX 索引，安装前请确认本机具备以下工具（插件启动时也会自动执行 `/api/doctor` 环境自检并给出提示）：
+插件支持 **macOS、Windows 10/11 与 Linux**，通过调用本机原生 TeX 工具链完成编译与 SyncTeX 索引。启动时会自动执行 `/api/doctor` 环境自检，若缺少依赖会在面板顶部给出对应系统的安装命令：
 
-| 依赖项 | 用途 | macOS (Homebrew) 安装命令 | Ubuntu / Debian 安装命令 |
-| :--- | :--- | :--- | :--- |
-| **Node.js** (≥ 18) | 运行 Sidecar 后端 | `brew install node` | `sudo apt install nodejs` |
-| **TeX Live / MacTeX** | 提供 `latexmk`, `pdflatex`, `xelatex`, `synctex` | `brew install --cask mactex-no-gui` | `sudo apt install texlive-full latexmk` |
-| **Poppler** (`pdftoppm`) | 高清渲染 PDF 页面与 `.pdf` 配图 | `brew install poppler` | `sudo apt install poppler-utils` |
-| **Ghostscript** (`gs`，可选) | 在线预览 `.eps` 矢量插图 | `brew install ghostscript` | `sudo apt install ghostscript` |
+| 依赖项 | 用途 | macOS (Homebrew) | Windows 10/11 (PowerShell `winget`) | Ubuntu / Debian |
+| :--- | :--- | :--- | :--- | :--- |
+| **Node.js** (≥ 18) | 运行后端服务 | `brew install node` | `winget install OpenJS.NodeJS.LTS` | `sudo apt install nodejs` |
+| **TeX 发行版** (`latexmk`, `synctex`) | 编译 PDF 与双向定位 | `brew install --cask mactex-no-gui` | 安装 **TeX Live**（自带 Perl），或:<br>`winget install MiKTeX.MiKTeX StrawberryPerl.StrawberryPerl` | `sudo apt install texlive-full latexmk` |
+| **Poppler** (`pdftoppm`) | 高清渲染 PDF 页面与 `.pdf` 配图 | `brew install poppler` | `winget install oschwartz10612.Poppler` | `sudo apt install poppler-utils` |
+| **Ghostscript** (可选) | 在线预览 `.eps` 矢量插图 | `brew install ghostscript` | `winget install ArtifexSoftware.Ghostscript` | `sudo apt install ghostscript` |
+
+> **Windows 提示**：安装完上述依赖后，请**重启一次终端 / Antigravity** 以使新的 `PATH` 环境变量生效（插件也会自动扫描 `C:\texlive\202x\bin\windows`、`MiKTeX`、`WinGet Links`、`Scoop`、`C:\Program Files\gs` 等常见默认安装目录）。
 
 ---
 
-## 快速安装 (Quick Install)
+## 快速安装 (Quick Install — Antigravity 插件模式)
 
 ### 第一步：克隆到 Antigravity 全局插件目录
 
-打开终端，执行以下一行命令即可完成安装（无需 `npm install`，无需重启客户端）：
+无需 `npm install`，无需重启客户端，直接克隆即可被自动识别：
 
-```bash
-git clone https://github.com/Bingpospn/LaTeX-Studio.git ~/.gemini/config/plugins/latex-studio
-```
+- **macOS / Linux (Terminal)**：
+  ```bash
+  git clone https://github.com/Bingpospn/LaTeX-Studio.git ~/.gemini/config/plugins/latex-studio
+  ```
+- **Windows (PowerShell)**：
+  ```powershell
+  git clone https://github.com/Bingpospn/LaTeX-Studio.git "$HOME\.gemini\config\plugins\latex-studio"
+  ```
 
 ### 第二步：启用并打开面板
 
 1. 在 **Antigravity** 左侧边栏进入 **Customizations / Plugins**，确认 **LaTeX Studio** 处于开启状态。
 2. 在任意对话窗口右侧辅助栏顶部点击 **`+`** 号，选择 **`LaTeX Studio`**（或直接在聊天框对 Agent 说：*“打开 LaTeX Studio”*）。
-3. 首次打开时，在面板上方地址栏粘贴你的本地 LaTeX 项目文件夹路径（例如 `~/Desktop/my-paper`），点击 **切换项目** 即可开始写作！
+3. 点击面板左上角的 **`📂 选择本地项目`** 浏览并选择你电脑中已有的 LaTeX 文件夹（带 **`含 .tex`** 标记的文件夹可一键 **直接打开**）！
 
 ### 后续升级与卸载
 
 - **升级到最新版**：
-  ```bash
-  git -C ~/.gemini/config/plugins/latex-studio pull
-  ```
+  - macOS / Linux：`git -C ~/.gemini/config/plugins/latex-studio pull`
+  - Windows PowerShell：`git -C "$HOME\.gemini\config\plugins\latex-studio" pull`
   （若升级涉及后端 `main.mjs` 更新，在 Antigravity 插件页将 `LaTeX Studio` 关闭再重新开启一次即可生效。）
-- **卸载**：直接在 Antigravity 插件页卸载，或删除 `~/.gemini/config/plugins/latex-studio` 目录。
+- **卸载**：直接在 Antigravity 插件页卸载，或删除上述 `latex-studio` 插件目录。
+
+---
+
+## 在 Codex / Claude Code / 独立浏览器中配合使用 (Standalone Mode)
+
+由于 **OpenAI Codex CLI**、**Claude Code** 等终端型 Agent 本身没有 Antigravity 的内置右侧网页辅助栏（Sidecar Aux Pane），无法将 UI 直接嵌在终端内部；但 **LaTeX Studio** 后端内置了零依赖的 **Standalone 本地网页模式**，可以与任何终端 Agent 左右分屏完美配合：
+
+1. **克隆仓库到任意位置**（若已安装到 `~/.gemini/config/plugins/latex-studio` 可直接复用）：
+   ```bash
+   git clone https://github.com/Bingpospn/LaTeX-Studio.git
+   ```
+2. **一行命令启动本地 Overleaf 工作台**（默认监听 `http://127.0.0.1:18765` 并自动在浏览器中打开）：
+   - **macOS / Linux**：
+     ```bash
+     node ~/.gemini/config/plugins/latex-studio/sidecars/latex_studio/main.mjs --dir ~/path/to/your-paper
+     ```
+   - **Windows (PowerShell)**：
+     ```powershell
+     node "$HOME\.gemini\config\plugins\latex-studio\sidecars\latex_studio\main.mjs" --dir "D:\Papers\your-paper"
+     ```
+   *(可选参数：`--port 18765` 指定端口，`--no-open` 不自动弹出浏览器。)*
+3. **分屏协同**：左侧终端运行 **Codex** 修改你的 `.tex` / `.bib` 代码，右侧浏览器中的 **LaTeX Studio** 会每 2.5 秒自动检测磁盘变更、同步最新源码与 PDF，并完整支持 `PDF ⇄ TeX` 双向点击跳转。
 
 ---
 
